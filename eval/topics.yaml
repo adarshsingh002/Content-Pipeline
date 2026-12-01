@@ -1,0 +1,229 @@
+# Eval topics (SPEC §11). Tutorial post type, empty context.
+# checklist: key concepts; a concept is "covered" if any of its phrases appears in the
+#   article (case-insensitive substring match, done in code).
+# evidence_queries: fixed queries for the independent evidence pool, written separately
+#   from the Researcher's queries. Cached to eval/evidence/<slug>.json.
+
+- slug: segment-tree-lazy
+  topic: segment tree with lazy propagation
+  checklist:
+    - name: lazy tag
+      match: [lazy tag, lazy value, lazy array, pending update, lazy propagation]
+    - name: push down
+      match: [push down, pushdown, push(, propagate, push the]
+    - name: range update
+      match: [range update, range add, range assignment, update on a range]
+    - name: range query
+      match: [range query, range sum, sum query, range minimum]
+    - name: O(log n) per operation
+      match: [o(log n), "o(\\log n)", logarithmic]
+    - name: 4n memory
+      match: [4n, 4 * n, "4*n", four times]
+    - name: build O(n)
+      match: [build, construct]
+    - name: tag composition
+      match: [compose, composition, combine tags, combining lazy, assign overrides]
+  evidence_queries: [segment tree lazy propagation, segment tree range update range query, lazy propagation complexity]
+
+- slug: fenwick-tree
+  topic: Fenwick tree
+  checklist:
+    - name: lowbit i & -i
+      match: ["i & -i", "i&-i", "x & -x", lowbit, lowest set bit]
+    - name: prefix sum query
+      match: [prefix sum, prefix query]
+    - name: point update
+      match: [point update, update(i, add]
+    - name: O(log n)
+      match: [o(log n), logarithmic]
+    - name: 1-indexed
+      match: [1-indexed, one-indexed, 1-based, one-based]
+    - name: range sum via difference of prefixes
+      match: [sum(r) - sum(l, prefix(r) - prefix(l, difference of two prefix, query(r) - query(l]
+    - name: range update point query
+      match: [range update, difference array]
+  evidence_queries: [Fenwick tree binary indexed tree, Fenwick tree lowbit prefix sum, binary indexed tree range update]
+
+- slug: dijkstra-pq
+  topic: Dijkstra with a priority queue
+  checklist:
+    - name: non-negative weights
+      match: [non-negative, nonnegative, negative weight, negative edge]
+    - name: priority queue / min-heap
+      match: [priority queue, priority_queue, min-heap, binary heap]
+    - name: relaxation
+      match: [relax, relaxation]
+    - name: O((V + E) log V)
+      match: ["(v + e) log v", "(n + m) log n", "e log v", "m log n", "(v+e) log v", "(n+m) log n"]
+    - name: stale entries / lazy deletion
+      match: [stale, lazy deletion, outdated, "if (d > dist", "if (d != dist", "d > dist[", skip]
+    - name: shortest path tree / parent
+      match: [parent, predecessor, path reconstruction, reconstruct]
+    - name: greater<> comparator
+      match: ["greater<", greater comparator, negate]
+  evidence_queries: [Dijkstra algorithm priority queue, Dijkstra time complexity binary heap, Dijkstra negative edge weights]
+
+- slug: zero-one-bfs
+  topic: 0-1 BFS
+  checklist:
+    - name: deque
+      match: [deque]
+    - name: edge weights 0 or 1
+      match: [weights 0 or 1, 0 or 1, weight 0, zero weight, 0/1]
+    - name: push_front for 0, push_back for 1
+      match: [push_front, push front, front of the deque]
+    - name: O(V + E)
+      match: ["o(v + e)", "o(n + m)", "o(v+e)", "o(n+m)", linear time]
+    - name: replaces Dijkstra
+      match: [dijkstra]
+    - name: grid / state-graph applications
+      match: [grid, maze, state graph]
+  evidence_queries: [0-1 BFS deque, 0-1 BFS shortest path, 0-1 BFS vs Dijkstra]
+
+- slug: kruskal-dsu
+  topic: Kruskal + DSU
+  checklist:
+    - name: sort edges by weight
+      match: [sort the edges, sort edges, sorted by weight, sort all edges]
+    - name: union-find / DSU
+      match: [union-find, union find, disjoint set, dsu]
+    - name: path compression
+      match: [path compression]
+    - name: union by rank/size
+      match: [union by rank, union by size, by rank, by size]
+    - name: inverse Ackermann
+      match: [ackermann, α(n), "alpha(n)", "\\alpha"]
+    - name: O(E log E)
+      match: [e log e, m log m, e log v, m log n]
+    - name: cycle check
+      match: [cycle, same component, same set]
+    - name: minimum spanning tree
+      match: [minimum spanning tree, mst]
+  evidence_queries: [Kruskal algorithm minimum spanning tree, disjoint set union path compression union by rank, Kruskal complexity]
+
+- slug: binary-lifting-lca
+  topic: binary lifting LCA
+  checklist:
+    - name: up[k][v] = 2^k-th ancestor
+      match: [2^k, "2^{k}", ancestor table, "up[", jump table, sparse table]
+    - name: depth equalisation
+      match: [depth, same depth, lift the deeper]
+    - name: O(n log n) preprocessing
+      match: [n log n]
+    - name: O(log n) query
+      match: [o(log n), log n per query]
+    - name: DFS / BFS to fill parents
+      match: [dfs, bfs, traversal]
+    - name: jump from highest bit
+      match: [from the highest, largest k, descending k, from log down, k = log]
+    - name: root ancestor sentinel
+      match: [root, sentinel, itself]
+  evidence_queries: [binary lifting lowest common ancestor, LCA binary lifting complexity, lowest common ancestor algorithms]
+
+- slug: kmp-prefix-function
+  topic: KMP prefix function
+  checklist:
+    - name: prefix function π
+      match: [prefix function, π, "pi[", failure function]
+    - name: longest proper prefix that is also suffix
+      match: [proper prefix, prefix which is also a suffix, prefix that is also a suffix, border]
+    - name: O(n) amortised
+      match: [o(n), linear, amortized, amortised]
+    - name: pattern matching via s#t
+      match: ["'#'", "\"#\"", separator, sentinel character, concatenat]
+    - name: fallback j = pi[j-1]
+      match: ["pi[j - 1]", "pi[j-1]", "p[j-1]", fall back, fallback]
+    - name: count occurrences / periodicity
+      match: [period, occurrence]
+  evidence_queries: [Knuth Morris Pratt prefix function, KMP failure function string matching, prefix function complexity]
+
+- slug: z-algorithm
+  topic: Z-algorithm
+  checklist:
+    - name: z[i] longest common prefix with s
+      match: [longest common prefix, lcp, "z[i]"]
+    - name: Z-box [l, r]
+      match: [z-box, "[l, r]", "[l,r]", segment match, rightmost]
+    - name: O(n)
+      match: [o(n), linear]
+    - name: pattern matching via p$s
+      match: ["'$'", "\"$\"", separator, sentinel character, concatenat]
+    - name: z[0] convention
+      match: ["z[0]"]
+    - name: reuse min(r - i, z[i - l])
+      match: ["min(r - i", "min(r-i", "z[i - l]", "z[i-l]"]
+  evidence_queries: [Z algorithm string matching, Z function linear time, Z-box algorithm]
+
+- slug: bitmask-dp-tsp
+  topic: bitmask DP (TSP)
+  checklist:
+    - name: dp[mask][v]
+      match: ["dp[mask][", "dp[mask]", "[mask]"]
+    - name: O(2^n n^2)
+      match: ["2^n n^2", "2^n * n^2", "n^2 2^n", "n^2 * 2^n", "o(n^2 2^n)", "2^n·n^2", "n²"]
+    - name: O(2^n n) memory
+      match: ["2^n n", "n * 2^n", "2^n * n", "n·2^n", "n 2^n"]
+    - name: Held–Karp
+      match: [held-karp, held–karp, held karp, bellman]
+    - name: bit operations
+      match: ["1 << ", "mask & (1", "mask | (1", "(1<<"]
+    - name: n ≤ ~20 limit
+      match: ["n ≤ 20", "n <= 20", "n ≤ 16", "n <= 16", "up to 20", "about 20", "n = 20"]
+    - name: return to start
+      match: [return to, back to the start, cycle, tour]
+  evidence_queries: [travelling salesman bitmask dynamic programming, Held-Karp algorithm complexity, bitmask DP subsets]
+
+- slug: digit-dp
+  topic: digit DP
+  checklist:
+    - name: tight flag
+      match: [tight, limit flag, bounded, is_limit]
+    - name: position state
+      match: [pos, position, digit index]
+    - name: count in [L, R] as f(R) - f(L-1)
+      match: ["f(r) - f(l - 1)", "f(r) - f(l-1)", "solve(r) - solve(l - 1)", "solve(r) - solve(l-1)", "count(r) - count(l"]
+    - name: memoisation
+      match: [memo, memoiz, memois, cache]
+    - name: leading zeros
+      match: [leading zero, started, is_num]
+    - name: complexity digits × states × 10
+      match: ["× 10", "* 10", "10 *", times 10, number of digits]
+  evidence_queries: [digit dp tutorial, digit dynamic programming tight constraint, count numbers in range digit dp]
+
+- slug: convex-hull-trick
+  topic: convex hull trick
+  checklist:
+    - name: lines y = kx + b
+      match: [kx + b, mx + b, "k*x + b", "m*x + c", lines]
+    - name: lower/upper envelope
+      match: [envelope, lower hull, upper hull]
+    - name: monotone slopes
+      match: [monotone, monotonic, sorted slopes, decreasing slopes, increasing slopes]
+    - name: intersection / bad line removal
+      match: [intersect, bad line, remove the middle, cross]
+    - name: binary search or pointer query
+      match: [binary search, pointer, monotone queries]
+    - name: Li Chao tree alternative
+      match: [li chao, li-chao]
+    - name: O(n) / O(n log n)
+      match: [o(n log n), o(n), amortized, amortised]
+  evidence_queries: [convex hull trick dynamic programming, convex hull trick lines envelope, Li Chao tree]
+
+- slug: mos-algorithm
+  topic: Mo's algorithm
+  checklist:
+    - name: offline queries
+      match: [offline]
+    - name: block size √n
+      match: [sqrt, √n, block size, "n^{1/2}"]
+    - name: sort by (block, r)
+      match: [sort the queries, sort queries, sorted by, by block]
+    - name: add/remove
+      match: [add(, remove(, add and remove, "add/remove"]
+    - name: O((n + q) √n)
+      match: ["(n + q) √n", "(n+q)√n", "(n + q) sqrt", "n sqrt n", "n√n", "q √n", "n^{3/2}"]
+    - name: odd-even / Hilbert optimisation
+      match: [odd-even, odd even, alternate, hilbert]
+    - name: no updates (or Mo with updates)
+      match: [no updates, with updates, modifications]
+  evidence_queries: [Mo's algorithm offline range queries, Mo's algorithm sqrt decomposition complexity, Mo's algorithm query ordering]

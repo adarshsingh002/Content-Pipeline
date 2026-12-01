@@ -1,0 +1,172 @@
+# The six post-type profiles (SPEC §4.2).
+# label/blurb/tag/audiences/context.label/context.placeholder/examples are copied verbatim
+# from DEFAULT_POST_TYPES in web/index.html so the UI and the server agree.
+# research.n_queries uses the upper end of the §4.2 range (see README "Spec decisions").
+
+- id: tutorial
+  label: Deep-dive tutorial
+  blurb: "Intuition, algorithm, complexity, ICPC-style code, worked example, pitfalls."
+  tag: "900–1500 words · C++"
+  words: [900, 1500]
+  code: required
+  sections: [Intuition, Formal idea, Algorithm, Complexity, Implementation, Worked example, Common pitfalls, Practice problems]
+  audiences: [ICPC contestants, Beginners in competitive programming, Interview candidates]
+  context:
+    label: "Angle & requirements"
+    required: false
+    placeholder: "What should it emphasise? Prerequisites to assume, problems to include, things to avoid…\n\ne.g. Assume readers know basic segment trees. Focus on range-add + range-sum. Include one Codeforces problem."
+    min_chars: 0
+  examples: ["segment tree with lazy propagation", "0-1 BFS", "Mo's algorithm"]
+  research: { n_queries: 6, max_sources: 8 }
+  fact_check: { claims: [10, 20], threshold: 0.85 }
+  editor_rubric: |
+    accuracy: definitions, invariants and complexities match the sources; the code is correct for the stated problem.
+    depth: explains why the technique works (invariant or proof sketch), not only how; covers edge cases.
+    clarity: builds from intuition to formal idea; the worked example traces the algorithm step by step.
+    structure: all eight sections present, in order, each doing its own job.
+    density: every paragraph teaches something; no filler or repeated explanations.
+  writer_guidance: |
+    Write a deep-dive tutorial for competitive programmers.
+    Move from intuition to a formal statement, then the algorithm, its complexity with a short justification, and a complete ICPC-style C++17 implementation (fast I/O, no unnecessary abstractions).
+    The worked example must trace the algorithm on a concrete small input.
+    Common pitfalls lists concrete bugs (off-by-one, overflow, reset between test cases).
+    Practice problems name at least two real problems with their judge (Codeforces, CSES, AtCoder, ...).
+
+- id: editorial
+  label: Problem editorial
+  blurb: "Explains the solution to one specific problem: observation, approach, proof, code."
+  tag: "600–1000 words · C++"
+  words: [600, 1000]
+  code: required
+  sections: [Problem summary, Key observation, Approach, Why it works, Complexity, Implementation]
+  audiences: [ICPC contestants, Contest participants who got stuck]
+  context:
+    label: Problem statement
+    required: true
+    placeholder: "Paste the problem statement and constraints. Optionally add the approach you have in mind or where you got stuck."
+    min_chars: 20
+  examples: ["Codeforces 52C — Circular RMQ", "CSES — Planets Queries II"]
+  research: { n_queries: 4, max_sources: 6 }
+  fact_check: { claims: [8, 15], threshold: 0.85 }
+  editor_rubric: |
+    accuracy: the solution actually solves the problem in the user's statement and respects its constraints.
+    depth: "Why it works" gives a real argument (invariant, exchange argument or induction), not an assertion.
+    clarity: a contestant who got stuck can follow the path from observation to code.
+    structure: all six sections present, in order; the summary restates the task without copying it.
+    density: no generic background on the technique beyond what this problem needs.
+  writer_guidance: |
+    Write an editorial for the single problem given in the user context.
+    Summarise the task in your own words, state the key observation, derive the approach from it, prove it, tie the complexity to the stated constraints, and give a complete ICPC-style C++17 solution that reads input exactly as the statement specifies.
+    Do not invent constraints or sample data that are not in the statement.
+
+- id: cheatsheet
+  label: Cheat sheet
+  blurb: "Dense reference: when to use it, template code, variants, complexity table."
+  tag: "300–600 words · templates"
+  words: [300, 600]
+  code: required
+  sections: [When to use, Core template, Variants, Complexity, Gotchas]
+  audiences: [ICPC contestants, Team notebook]
+  context:
+    label: What to include
+    required: false
+    placeholder: "Variants to cover, team-notebook constraints (e.g. must fit half a page), coding style…"
+    min_chars: 0
+  examples: ["Fenwick tree", "KMP prefix function", "Kruskal + DSU"]
+  research: { n_queries: 4, max_sources: 6 }
+  fact_check: { claims: [8, 15], threshold: 0.85 }
+  editor_rubric: |
+    accuracy: the template compiles in your head and the complexity table is correct.
+    depth: covers the variants a contestant actually meets; each has the one-line change it needs.
+    clarity: scannable under contest pressure: short bullets, tables, compact code.
+    structure: all five sections present, in order.
+    density: highest weight here. No prose that does not help someone using it mid-contest.
+  writer_guidance: |
+    Write a dense team-notebook cheat sheet.
+    Prefer bullets and tables over paragraphs. The core template is compact, copy-pasteable C++17.
+    Variants show only what changes relative to the core template.
+    The complexity section is a table (operation, time, space).
+
+- id: blog
+  label: Technical blog post
+  blurb: "Narrative post for a general developer audience; code optional."
+  tag: "800–1200 words"
+  words: [800, 1200]
+  code: optional
+  sections: [Hook, Background, The idea, An example, Takeaways]
+  audiences: [Software engineers, CS students]
+  context:
+    label: "Angle & story"
+    required: false
+    placeholder: "What's the story? A bug you hit, a contest you did, why this idea matters outside competitive programming…"
+    min_chars: 0
+  examples: ["why Dijkstra fails with negative edges", "binary lifting beyond LCA"]
+  research: { n_queries: 5, max_sources: 8 }
+  fact_check: { claims: [8, 15], threshold: 0.80 }
+  editor_rubric: |
+    accuracy: technical claims are correct and cited; simplifications are flagged as such.
+    depth: the reader leaves understanding why the idea works, not just that it exists.
+    clarity: readable for a general developer; jargon is introduced before it is used.
+    structure: all five sections present, in order; the hook reaches the point within two paragraphs.
+    density: narrative is welcome, padding is not.
+  writer_guidance: |
+    Write a narrative technical blog post for working developers.
+    Open with a concrete hook (a bug, a question, a surprising fact), give only the background needed, explain the idea, walk through one example, and end with practical takeaways.
+    Code is optional; if you include it, keep it short and in any mainstream language.
+
+- id: linkedin
+  label: LinkedIn post
+  blurb: "Short professional post with a hook, one insight and a takeaway."
+  tag: "150–300 words · no code"
+  words: [150, 300]
+  code: none
+  sections: []
+  audiences: [Recruiters and engineers, CS students]
+  context:
+    label: "What happened / what to say"
+    required: true
+    placeholder: "The event or achievement, what you learned, tone (humble, technical, celebratory), anything to mention or avoid…"
+    min_chars: 20
+  examples: ["what ICPC regionals taught me about DP"]
+  research: { n_queries: 2, max_sources: 4 }
+  fact_check: { claims: [3, 6], threshold: 0.80 }
+  editor_rubric: |
+    accuracy: any technical or factual claim is correct; nothing about the event is invented beyond the user context.
+    depth: one real insight, stated concretely, rather than a list of generic lessons.
+    clarity: short paragraphs; the first line works on its own as the hook.
+    structure: free form, but reads as hook, then insight, then takeaway.
+    density: no filler, no buzzwords, at most a few hashtags at the end.
+  writer_guidance: |
+    Write a LinkedIn post in plain markdown with no headings and no code blocks.
+    The first line is the hook. Then one insight grounded in the user context, then a takeaway or question for the reader.
+    Short paragraphs. Use only facts from the user context and the research; do not invent details about the event.
+    Citations are optional.
+
+- id: thread
+  label: X / Twitter thread
+  blurb: "A numbered thread; each post stands alone and stays under 280 characters."
+  tag: "5–10 posts · ≤280 chars"
+  words: [120, 450]
+  code: none
+  sections: []
+  audiences: [Developers on X, Competitive programmers]
+  context:
+    label: Angle
+    required: false
+    placeholder: "The single idea the thread should land, and anything you want linked at the end…"
+    min_chars: 0
+  examples: ["convex hull trick in 7 posts", "digit DP explained simply"]
+  research: { n_queries: 3, max_sources: 5 }
+  fact_check: { claims: [4, 8], threshold: 0.80 }
+  limits: { max_chars_per_post: 280, posts_min: 5, posts_max: 10 }
+  editor_rubric: |
+    accuracy: each post's claim is correct.
+    depth: the thread lands one idea fully rather than skimming many.
+    clarity: each post stands alone; post 1 says what the reader will learn.
+    structure: posts are numbered k/n, separated by blank lines, 5 to 10 posts, each at most 280 characters.
+    density: one idea per post; no post is filler.
+  writer_guidance: |
+    Write an X / Twitter thread of 5 to 10 posts. Start each post on its own line with "k/n " (for example "1/7 "), and separate posts with a blank line.
+    Each post, including its "k/n " prefix, is at most 280 characters. No headings and no code blocks.
+    Post 1 is the hook and says what the reader will learn; the last post wraps up.
+    Citations are optional.

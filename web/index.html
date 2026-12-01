@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content Pipeline Studio</title>
+<style>
+:root{
+  --bg:#f6f5f1; --panel:#ffffff; --ink:#1b1d22; --muted:#6a6f7a; --line:#e3e1da; --soft:#efede7;
+  --accent:#2f5bea; --accent-ink:#ffffff;
+  --res:#0f8a7e; --wri:#4b4fd6; --edi:#c27a0a; --fac:#2e8b3d; --pub:#1b1d22; --bad:#c23b3b;
+  --mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#111317; --panel:#181b21; --ink:#e8e9ec; --muted:#9097a3; --line:#2a2f38; --soft:#20242c;
+    --accent:#6d8bff; --accent-ink:#0c0f14; --pub:#e8e9ec; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans)}
+button,input,select,textarea{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:16px;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+.brand{font-weight:700;letter-spacing:-.01em;font-size:15px}
+.brand small{font-weight:500;color:var(--muted);margin-left:8px}
+.spacer{flex:1}
+.conn{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.live{background:var(--fac)} .dot.demo{background:var(--edi)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:5px 10px;cursor:pointer;font-size:12px}
+.seg button.on{background:var(--ink);color:var(--bg)}
+#apiBase{width:200px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-family:var(--mono);font-size:12px}
+
+.layout{display:grid;grid-template-columns:minmax(360px,440px) 1fr;gap:20px;padding:20px 24px;max-width:1500px;margin:0 auto}
+@media (max-width:980px){.layout{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+.compose{padding:18px;align-self:start;position:sticky;top:72px}
+@media (max-width:980px){.compose{position:static}}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:600}
+h2 .n{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:11px;margin-right:6px}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
+.type{border:1px solid var(--line);border-radius:8px;padding:10px;cursor:pointer;background:transparent;text-align:left;transition:border-color .15s, background .15s}
+.type:hover{border-color:var(--muted)}
+.type[aria-checked="true"]{border-color:var(--accent);background:color-mix(in srgb, var(--accent) 8%, transparent);box-shadow:0 0 0 1px var(--accent) inset}
+.type b{display:block;font-size:13px}
+.type span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.35}
+.type .tag{display:inline-block;margin-top:6px;font-family:var(--mono);font-size:10.5px;color:var(--muted);background:var(--soft);padding:1px 6px;border-radius:4px}
+label.f{display:block;font-weight:600;font-size:12.5px;margin:12px 0 5px}
+label.f em{font-style:normal;font-weight:400;color:var(--muted)}
+input[type=text],textarea,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);outline:none}
+input[type=text]:focus,textarea:focus,select:focus{border-color:var(--accent)}
+textarea{min-height:130px;resize:vertical;line-height:1.45}
+.counter{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:4px}
+.counter .over{color:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{border:1px dashed var(--line);border-radius:999px;padding:3px 9px;font-size:11.5px;background:transparent;cursor:pointer;color:var(--muted)}
+.chip:hover{border-color:var(--accent);color:var(--ink)}
+.brief{margin-top:12px;padding:10px;border-radius:8px;background:var(--soft);font-size:12px;color:var(--muted)}
+.brief b{color:var(--ink)}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;font-size:12.5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.range{display:flex;align-items:center;gap:8px}
+.range input{flex:1}
+.actions{display:flex;gap:8px;margin-top:16px}
+.btn{border:1px solid var(--line);background:var(--panel);padding:9px 14px;border-radius:8px;cursor:pointer;font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);flex:1}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.err{color:var(--bad);font-size:12px;margin-top:8px;min-height:1em}
+
+.runpane{display:flex;flex-direction:column;gap:16px;min-width:0}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+.empty h3{color:var(--ink);margin:0 0 6px;font-size:18px}
+.graph{padding:14px 16px 6px}
+.graphhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.graphhead .title{font-weight:700;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+.pill{font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--muted);font-family:var(--mono)}
+.pill.ok{background:color-mix(in srgb,var(--fac) 15%,transparent);color:var(--fac)}
+.pill.warn{background:color-mix(in srgb,var(--edi) 18%,transparent);color:var(--edi)}
+.pill.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.pill.run{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}
+svg.flow{width:100%;height:auto;display:block;margin-top:6px}
+.flow .node rect{fill:var(--panel);stroke:var(--line);stroke-width:1.5;transition:all .25s}
+.flow .node text{fill:var(--muted);font:600 13px var(--sans)}
+.flow .node .sub{font:11px var(--mono);fill:var(--muted)}
+.flow .node.active rect{stroke-width:2.5}
+.flow .node.active text{fill:var(--ink)}
+.flow .node.done text{fill:var(--ink)}
+.flow .node.done rect{fill:var(--soft)}
+.flow .node.failed rect{stroke:var(--bad)}
+.flow .edge{stroke:var(--line);stroke-width:1.5;fill:none}
+.flow .edge.hot{stroke:var(--accent);stroke-width:2}
+.flow .elabel{font:11px var(--mono);fill:var(--muted)}
+.flow .elabel.hot{fill:var(--accent)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+.flow .node.active rect{animation:pulse 1.2s ease-in-out infinite}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);margin-top:8px}
+.stat{padding:10px 14px;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font:600 16px var(--mono);margin-top:2px}
+@media (max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);padding:0 10px;overflow-x:auto}
+.tab{border:0;background:transparent;padding:11px 12px;cursor:pointer;color:var(--muted);font-weight:600;border-bottom:2px solid transparent;white-space:nowrap}
+.tab.on{color:var(--ink);border-bottom-color:var(--accent)}
+.tab .badge{font:10.5px var(--mono);background:var(--soft);padding:0 5px;border-radius:4px;margin-left:4px}
+.panel{padding:18px 20px;min-height:320px}
+.muted{color:var(--muted)}
+
+.article{max-width:760px;font-size:15px;line-height:1.65}
+.article h1{font-size:24px;line-height:1.25;margin:0 0 12px;letter-spacing:-.01em}
+.article h2{font-size:18px;text-transform:none;letter-spacing:0;color:var(--ink);margin:22px 0 6px;font-weight:700}
+.article h3{font-size:15px;margin:16px 0 4px}
+.article pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;font:12.5px/1.5 var(--mono)}
+.article code{font-family:var(--mono);font-size:.88em;background:var(--soft);padding:1px 4px;border-radius:4px}
+.article pre code{background:none;padding:0}
+.article table{border-collapse:collapse;font-size:13px;margin:8px 0}
+.article th,.article td{border:1px solid var(--line);padding:5px 9px;text-align:left}
+.article sup.cite{font:600 10px var(--mono);color:var(--accent);margin-left:1px}
+.article .tweet{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--panel)}
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.toolbar .btn{padding:6px 10px;font-size:12.5px}
+.vers{display:flex;gap:6px;flex-wrap:wrap}
+.ver{border:1px solid var(--line);background:transparent;border-radius:6px;padding:4px 9px;cursor:pointer;font:12px var(--mono)}
+.ver.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ver .s{opacity:.7;margin-left:4px}
+.diff{font:12.5px/1.55 var(--mono);border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:560px}
+.diff div{padding:0 10px;white-space:pre-wrap;word-break:break-word}
+.diff .add{background:color-mix(in srgb,var(--fac) 14%,transparent)}
+.diff .del{background:color-mix(in srgb,var(--bad) 12%,transparent);text-decoration:line-through;opacity:.8}
+.review{border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.review header{all:unset;display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.bars{display:grid;grid-template-columns:110px 1fr 28px;gap:6px 10px;align-items:center;font-size:12.5px}
+.bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--edi);border-radius:4px;transition:width .5s}
+.bar i.low{background:var(--bad)}
+.issues{margin:10px 0 0;padding-left:18px;font-size:13px}
+.issues li{margin:3px 0}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+table.data{border-collapse:collapse;width:100%;font-size:12.5px}
+table.data th{text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:6px 8px;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+table.data td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+table.data td.num{font-family:var(--mono);text-align:right}
+.st{font:600 11px var(--mono);padding:1px 6px;border-radius:4px}
+.st.supported{background:color-mix(in srgb,var(--fac) 15%,transparent);color:var(--fac)}
+.st.unsupported{background:color-mix(in srgb,var(--edi) 18%,transparent);color:var(--edi)}
+.st.contradicted{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.hbar{display:grid;grid-template-columns:110px 1fr 90px;gap:8px;align-items:center;margin:6px 0;font-size:12.5px}
+.hbar .track{height:14px;background:var(--soft);border-radius:4px;overflow:hidden;display:flex}
+.hbar .in{background:var(--accent);opacity:.55}
+.hbar .out{background:var(--accent)}
+.legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted);margin:4px 0 10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.log{font:12px/1.6 var(--mono);max-height:520px;overflow:auto}
+.log div{display:grid;grid-template-columns:70px 110px 1fr;gap:8px;border-bottom:1px dashed var(--line);padding:3px 0}
+.log .t{color:var(--muted)}
+.agent-researcher{color:var(--res)} .agent-writer{color:var(--wri)} .agent-editor{color:var(--edi)} .agent-fact_checker{color:var(--fac)} .agent-publish{color:var(--pub)}
+.sources li{margin:6px 0}
+.sources code{font-family:var(--mono);font-size:11px;background:var(--soft);padding:1px 5px;border-radius:4px;margin-right:6px}
+.banner{font-size:12px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--edi) 12%,transparent);color:var(--ink)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Content Pipeline Studio<small>Researcher → Writer → Editor → Fact-Checker</small></div>
+  <div class="spacer"></div>
+  <div class="conn"><span class="dot" id="connDot"></span><span id="connText">checking…</span></div>
+  <div class="seg" role="group" aria-label="Backend mode">
+    <button id="modeDemo" type="button">Demo</button>
+    <button id="modeLive" type="button">Live API</button>
+  </div>
+  <input id="apiBase" type="text" placeholder="API base (blank = same origin)" aria-label="API base URL">
+</header>
+
+<div class="layout">
+  <!-- ============ COMPOSE ============ -->
+  <form class="card compose" id="composeForm" autocomplete="off">
+    <h2><span class="n">1</span>What do you want to create?</h2>
+    <div class="types" id="types" role="radiogroup" aria-label="Post type"></div>
+
+    <h2><span class="n">2</span>Give it context</h2>
+    <label class="f" for="topic">Topic</label>
+    <input type="text" id="topic" maxlength="200" placeholder="e.g. segment trees with lazy propagation">
+    <div class="chips" id="examples"></div>
+
+    <label class="f" for="context"><span id="ctxLabel">Context</span> <em id="ctxReq">(optional)</em></label>
+    <textarea id="context" maxlength="4000"></textarea>
+    <div class="counter"><span id="ctxHint"></span><span id="ctxCount">0 / 4000</span></div>
+
+    <label class="f" for="audience">Audience</label>
+    <select id="audience"></select>
+    <input type="text" id="audienceCustom" maxlength="120" placeholder="Describe the audience" hidden style="margin-top:6px">
+
+    <div class="brief" id="brief"></div>
+
+    <details>
+      <summary>Pipeline settings</summary>
+      <label class="f" for="maxRev">Max editor revisions <em id="maxRevOut">3</em></label>
+      <div class="range"><input type="range" id="maxRev" min="0" max="3" value="3"><span class="muted" id="stepsOut"></span></div>
+      <div class="grid2">
+        <div><label class="f" for="provider">Provider</label>
+          <select id="provider"><option value="groq">Groq</option><option value="gemini">Gemini</option><option value="openai">OpenAI</option><option value="mock">Mock</option></select></div>
+        <div><label class="f" for="budget">Token budget</label>
+          <select id="budget"><option>40000</option><option>60000</option><option selected>80000</option><option>120000</option></select></div>
+      </div>
+      <div id="scenarioWrap">
+        <label class="f" for="scenario">Demo scenario <em>(demo mode only)</em></label>
+        <select id="scenario">
+          <option value="revise1" selected>Editor asks for one revision</option>
+          <option value="happy">Approved first time</option>
+          <option value="exhaust">Editor never satisfied (revision budget runs out)</option>
+          <option value="factfix">Fact-check fails once, then passes</option>
+          <option value="factfail">Fact-check fails twice (published with warnings)</option>
+        </select>
+      </div>
+    </details>
+
+    <div class="actions">
+      <button class="btn primary" id="runBtn" type="submit">Generate</button>
+      <button class="btn" id="cancelBtn" type="button" disabled>Cancel</button>
+    </div>
+    <div class="err" id="formErr" role="alert"></div>
+  </form>
+
+  <!-- ============ RUN ============ -->
+  <section class="runpane" aria-live="polite">
+    <div class="card empty" id="emptyState">
+      <h3>Pick a post type and describe what you want</h3>
+      <div>Four agents take it from there: research, write, edit (up to the revision limit), fact-check, then publish.<br>You can watch every step, every draft and every review here.</div>
+    </div>
+
+    <div class="card graph" id="graphCard" hidden>
+      <div class="graphhead">
+        <span class="title" id="runTitle"></span>
+        <span class="pill" id="runType"></span>
+        <span class="pill run" id="runStatus">running</span>
+        <span class="pill" id="runStop" hidden></span>
+        <span class="spacer"></span>
+        <span class="pill" id="runId"></span>
+      </div>
+      <svg class="flow" id="flow" viewBox="0 0 820 170" role="img" aria-label="Pipeline graph"></svg>
+      <div class="stats">
+        <div class="stat"><div class="k">Step</div><div class="v" id="sStep">0</div></div>
+        <div class="stat"><div class="k">Revisions</div><div class="v" id="sRev">0</div></div>
+        <div class="stat"><div class="k">Tokens</div><div class="v" id="sTok">0</div></div>
+        <div class="stat"><div class="k">Cost</div><div class="v" id="sCost">$0.0000</div></div>
+        <div class="stat"><div class="k">Latency</div><div class="v" id="sLat">0.0s</div></div>
+      </div>
+    </div>
+
+    <div class="card" id="detailCard" hidden>
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="panel" id="panel"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* =====================================================================
+   Post-type profiles. In live mode these are replaced by GET /api/post-types
+   (src/pipeline/post_types.yaml is the source of truth on the server).
+   ===================================================================== */
+const DEFAULT_POST_TYPES = [
+  { id:"tutorial", label:"Deep-dive tutorial", tag:"900–1500 words · C++",
+    blurb:"Intuition, algorithm, complexity, ICPC-style code, worked example, pitfalls.",
+    words:[900,1500], code:"required",
+    sections:["Intuition","Formal idea","Algorithm","Complexity","Implementation","Worked example","Common pitfalls","Practice problems"],
+    audiences:["ICPC contestants","Beginners in competitive programming","Interview candidates"],
+    context:{label:"Angle & requirements", required:false, placeholder:"What should it emphasise? Prerequisites to assume, problems to include, things to avoid…\n\ne.g. Assume readers know basic segment trees. Focus on range-add + range-sum. Include one Codeforces problem."},
+    examples:["segment tree with lazy propagation","0-1 BFS","Mo's algorithm"] },
+  { id:"editorial", label:"Problem editorial", tag:"600–1000 words · C++",
+    blurb:"Explains the solution to one specific problem: observation, approach, proof, code.",
+    words:[600,1000], code:"required",
+    sections:["Problem summary","Key observation","Approach","Why it works","Complexity","Implementation"],
+    audiences:["ICPC contestants","Contest participants who got stuck"],
+    context:{label:"Problem statement", required:true, placeholder:"Paste the problem statement and constraints. Optionally add the approach you have in mind or where you got stuck."},
+    examples:["Codeforces 52C — Circular RMQ","CSES — Planets Queries II"] },
+  { id:"cheatsheet", label:"Cheat sheet", tag:"300–600 words · templates",
+    blurb:"Dense reference: when to use it, template code, variants, complexity table.",
+    words:[300,600], code:"required",
+    sections:["When to use","Core template","Variants","Complexity","Gotchas"],
+    audiences:["ICPC contestants","Team notebook"],
+    context:{label:"What to include", required:false, placeholder:"Variants to cover, team-notebook constraints (e.g. must fit half a page), coding style…"},
+    examples:["Fenwick tree","KMP prefix function","Kruskal + DSU"] },
+  { id:"blog", label:"Technical blog post", tag:"800–1200 words",
+    blurb:"Narrative post for a general developer audience; code optional.",
+    words:[800,1200], code:"optional",
+    sections:["Hook","Background","The idea","An example","Takeaways"],
+    audiences:["Software engineers","CS students"],
+    context:{label:"Angle & story", required:false, placeholder:"What's the story? A bug you hit, a contest you did, why this idea matters outside competitive programming…"},
+    examples:["why Dijkstra fails with negative edges","binary lifting beyond LCA"] },
+  { id:"linkedin", label:"LinkedIn post", tag:"150–300 words · no code",
+    blurb:"Short professional post with a hook, one insight and a takeaway.",
+    words:[150,300], code:"none",
+    sections:["Hook","Insight","Takeaway"],
+    audiences:["Recruiters and engineers","CS students"],
+    context:{label:"What happened / what to say", required:true, placeholder:"The event or achievement, what you learned, tone (humble, technical, celebratory), anything to mention or avoid…"},
+    examples:["what ICPC regionals taught me about DP"] },
+  { id:"thread", label:"X / Twitter thread", tag:"5–10 posts · ≤280 chars",
+    blurb:"A numbered thread; each post stands alone and stays under 280 characters.",
+    words:[120,450], code:"none",
+    sections:["Hook post","Body posts","Closing post"],
+    audiences:["Developers on X","Competitive programmers"],
+    context:{label:"Angle", required:false, placeholder:"The single idea the thread should land, and anything you want linked at the end…"},
+    examples:["convex hull trick in 7 posts","digit DP explained simply"] }
+];
+
+/* ============================ helpers ============================ */
+const $ = s => document.querySelector(s);
+const el = (tag, attrs={}, html) => { const e=document.createElement(tag); for(const k in attrs){ if(k==="class") e.className=attrs[k]; else if(k.startsWith("on")) e.addEventListener(k.slice(2),attrs[k]); else e.setAttribute(k,attrs[k]); } if(html!==undefined) e.innerHTML=html; return e; };
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const fmtInt = n => Number(n||0).toLocaleString("en-US");
+const words = s => (s.match(/\b[\w'’+-]+\b/g)||[]).length;
+const AGENT_LABEL = {researcher:"Researcher", writer:"Writer", editor:"Editor", fact_checker:"Fact-Checker", publish:"Publish"};
+
+/* ---- tiny markdown renderer (headings, lists, tables, code, bold/italic/inline code, [S#] cites) ---- */
+function inlineMd(s){
+  const parts = String(s).split(/(`[^`]+`)/g);
+  return parts.map(p => p.startsWith("`") && p.endsWith("`") && p.length>1
+    ? "<code>"+esc(p.slice(1,-1))+"</code>"
+    : esc(p).replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/\*([^*\s][^*]*)\*/g,"<em>$1</em>")
+            .replace(/\[(S\d+(?:,\s*S\d+)*)\]/g,'<sup class="cite">[$1]</sup>')
+  ).join("");
+}
+function renderMd(src, postType){
+  const lines = String(src).replace(/\r/g,"").split("\n");
+  let out=[], i=0, para=[];
+  const flush=()=>{ if(para.length){ out.push("<p>"+inlineMd(para.join(" "))+"</p>"); para=[]; } };
+  while(i<lines.length){
+    const l=lines[i];
+    if(/^```/.test(l)){ flush(); const lang=l.slice(3).trim(); const buf=[]; i++; while(i<lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]); i++; out.push(`<pre><code data-lang="${esc(lang)}">${esc(buf.join("\n"))}</code></pre>`); continue; }
+    let m;
+    if((m=l.match(/^(#{1,3})\s+(.*)$/))){ flush(); const n=m[1].length; out.push(`<h${n}>${inlineMd(m[2])}</h${n}>`); i++; continue; }
+    if(postType==="thread" && (m=l.match(/^(\d+\/\d*)\s+(.*)$/))){ flush(); out.push(`<div class="tweet"><b>${esc(m[1])}</b> ${inlineMd(m[2])} <span class="muted" style="font-size:11px">· ${m[2].length+m[1].length+1} chars</span></div>`); i++; continue; }
+    if(/^\s*[-*]\s+/.test(l)){ flush(); const items=[]; while(i<lines.length && /^\s*[-*]\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*[-*]\s+/,"")); out.push("<ul>"+items.map(x=>"<li>"+inlineMd(x)+"</li>").join("")+"</ul>"); continue; }
+    if(/^\s*\d+\.\s+/.test(l)){ flush(); const items=[]; while(i<lines.length && /^\s*\d+\.\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*\d+\.\s+/,"")); out.push("<ol>"+items.map(x=>"<li>"+inlineMd(x)+"</li>").join("")+"</ol>"); continue; }
+    if(/^\s*\|/.test(l)){ flush(); const rows=[]; while(i<lines.length && /^\s*\|/.test(lines[i])) rows.push(lines[i++]); const cells=r=>r.trim().replace(/^\||\|$/g,"").split("|").map(c=>c.trim());
+      const body=rows.filter((r,k)=>!(k===1 && /^[\s|:-]+$/.test(r)));
+      out.push("<table>"+body.map((r,k)=>"<tr>"+cells(r).map(c=>k===0?`<th>${inlineMd(c)}</th>`:`<td>${inlineMd(c)}</td>`).join("")+"</tr>").join("")+"</table>"); continue; }
+    if(!l.trim()){ flush(); i++; continue; }
+    para.push(l.trim()); i++;
+  }
+  flush();
+  return out.join("\n");
+}
+
+/* ---- line diff (LCS) ---- */
+function lineDiff(a,b){
+  const A=a.split("\n"), B=b.split("\n"), n=A.length, m=B.length;
+  const dp=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  for(let i=n-1;i>=0;i--) for(let j=m-1;j>=0;j--) dp[i][j]= A[i]===B[j] ? dp[i+1][j+1]+1 : Math.max(dp[i+1][j],dp[i][j+1]);
+  const out=[]; let i=0,j=0;
+  while(i<n && j<m){ if(A[i]===B[j]){out.push([" ",A[i]]);i++;j++;} else if(dp[i+1][j]>=dp[i][j+1]) out.push(["-",A[i++]]); else out.push(["+",B[j++]]); }
+  while(i<n) out.push(["-",A[i++]]); while(j<m) out.push(["+",B[j++]]);
+  return out;
+}
+
+/* ============================ app state ============================ */
+const UI = { postTypes: DEFAULT_POST_TYPES, type: "tutorial", mode: "demo", live: false };
+let RUN = null;           // current run state, rebuilt from events
+let tab = "article";
+let selectedDraft = null;
+let showDiff = false;
+
+function newRun(meta){
+  return { meta, status:"running", stop_reason:null, step:0, maxSteps: 2*meta.max_revisions+6,
+    revisions:0, activeNode:null, visited:new Set(), hotEdges:new Set(), research:null,
+    drafts:[], reviews:[], factChecks:[], calls:[], log:[], article:null, best_version:null, t0:performance.now() };
+}
+
+/* ============================ compose form ============================ */
+function currentType(){ return UI.postTypes.find(t=>t.id===UI.type) || UI.postTypes[0]; }
+
+function renderTypes(){
+  const box=$("#types"); box.innerHTML="";
+  UI.postTypes.forEach((t,idx)=>{
+    const b=el("button",{type:"button",class:"type",role:"radio","aria-checked":String(t.id===UI.type),tabindex:t.id===UI.type?"0":"-1",
+      onclick:()=>selectType(t.id), onkeydown:e=>{ if(["ArrowRight","ArrowDown","ArrowLeft","ArrowUp"].includes(e.key)){ e.preventDefault(); const d=(e.key==="ArrowRight"||e.key==="ArrowDown")?1:-1; const nt=UI.postTypes[(idx+d+UI.postTypes.length)%UI.postTypes.length]; selectType(nt.id); $("#types").querySelector(`[data-id="${nt.id}"]`).focus(); } }},
+      `<b>${esc(t.label)}</b><span>${esc(t.blurb)}</span><span class="tag">${esc(t.tag)}</span>`);
+    b.dataset.id=t.id; box.appendChild(b);
+  });
+}
+function selectType(id){
+  UI.type=id; const t=currentType(); renderTypes();
+  $("#ctxLabel").textContent=t.context.label;
+  $("#ctxReq").textContent=t.context.required?"(required)":"(optional)";
+  $("#context").placeholder=t.context.placeholder;
+  $("#audience").innerHTML=t.audiences.map(a=>`<option>${esc(a)}</option>`).join("")+`<option value="__custom">Custom…</option>`;
+  $("#examples").innerHTML=""; t.examples.forEach(x=>$("#examples").appendChild(el("button",{type:"button",class:"chip",onclick:()=>{$("#topic").value=x; validate();}},esc(x))));
+  $("#brief").innerHTML=`<b>${esc(t.label)}</b> · target ${t.words[0]}–${t.words[1]} words · code ${t.code} · sections: ${t.sections.map(esc).join(" → ")}`;
+  validate();
+}
+function validate(){
+  const t=currentType(), topic=$("#topic").value.trim(), ctx=$("#context").value;
+  $("#ctxCount").textContent=`${ctx.length} / 4000`;
+  $("#ctxCount").className=ctx.length>3800?"over":"";
+  $("#ctxHint").textContent= t.context.required && !ctx.trim() ? `${t.context.label} is required for this post type` : "";
+  let err="";
+  if(topic.length<3) err="Enter a topic (at least 3 characters).";
+  else if(t.context.required && ctx.trim().length<20) err=`Add the ${t.context.label.toLowerCase()} (at least 20 characters).`;
+  $("#runBtn").disabled = !!err || (RUN && RUN.status==="running");
+  return err;
+}
+$("#audience").addEventListener("change",e=>{
+  const c=$("#audienceCustom"); c.hidden = e.target.value!=="__custom"; if(!c.hidden) c.focus();
+});
+function audienceValue(){ const v=$("#audience").value; return v==="__custom" ? ($("#audienceCustom").value.trim()||"General technical readers") : v; }
+$("#topic").addEventListener("input",validate);
+$("#context").addEventListener("input",validate);
+$("#maxRev").addEventListener("input",e=>{ $("#maxRevOut").textContent=e.target.value; $("#stepsOut").textContent=`step cap ${2*e.target.value+6}`; });
+$("#maxRev").dispatchEvent(new Event("input"));
+
+/* ============================ backend mode ============================ */
+function apiBase(){ return $("#apiBase").value.trim().replace(/\/$/,""); }
+function setMode(mode){
+  UI.mode=mode;
+  $("#modeDemo").classList.toggle("on",mode==="demo"); $("#modeLive").classList.toggle("on",mode==="live");
+  $("#apiBase").style.display = mode==="live" ? "" : "none";
+  $("#scenarioWrap").style.display = mode==="demo" ? "" : "none";
+  $("#connDot").className="dot "+(mode==="demo"?"demo":(UI.live?"live":""));
+  $("#connText").textContent = mode==="demo" ? "demo mode · simulated agents" : (UI.live ? "connected to API" : "API not reachable");
+  if(mode==="live") probeApi();
+}
+async function probeApi(){
+  try{
+    const r=await fetch(apiBase()+"/api/health",{cache:"no-store"}); if(!r.ok) throw 0;
+    UI.live=true;
+    try{ const pt=await (await fetch(apiBase()+"/api/post-types")).json(); if(Array.isArray(pt)&&pt.length){ UI.postTypes=pt; if(!pt.find(t=>t.id===UI.type)) UI.type=pt[0].id; selectType(UI.type);} }catch(e){}
+  }catch(e){ UI.live=false; }
+  if(UI.mode==="live"){ $("#connDot").className="dot "+(UI.live?"live":""); $("#connText").textContent=UI.live?"connected to API":"API not reachable"; }
+  return UI.live;
+}
+$("#modeDemo").onclick=()=>setMode("demo");
+$("#modeLive").onclick=()=>setMode("live");
+$("#apiBase").addEventListener("change",probeApi);
+
+/* ============================ event handling ============================
+   Same event contract as the server's SSE stream (SPEC §10.3).            */
+function handle(type, d){
+  if(!RUN) return;
+  const R=RUN;
+  switch(type){
+    case "run_started": R.meta.run_id=d.run_id; break;
+    case "node_started":
+      if(R.activeNode && R.activeNode!==d.node) R.hotEdges.add(R.activeNode+">"+d.node);
+      else if(!R.activeNode && R.lastNode) R.hotEdges.add(R.lastNode+">"+d.node);
+      R.activeNode=d.node; R.step=d.step ?? R.step; R.visited.add(d.node);
+      if(d.node==="writer" && d.mode) R.writerMode=d.mode;
+      R.log.push({node:d.node, msg: d.node==="writer" ? `start (${d.mode||"initial"})` : "start"});
+      break;
+    case "node_finished": R.lastNode=d.node; R.activeNode=null; R.log.push({node:d.node,msg:d.summary||"done"}); break;
+    case "research": R.research=d; break;
+    case "draft": R.drafts.push(d); if(d.mode==="revision") R.revisions=d.revision_round ?? R.revisions+1; selectedDraft=d.version; break;
+    case "review": R.reviews.push(d); if(d.llm_verdict && d.llm_verdict!==d.verdict) R.log.push({node:"editor",msg:`rule override: LLM said "${d.llm_verdict}", rule says "${d.verdict}"`}); break;
+    case "fact_check": R.factChecks.push(d); break;
+    case "call": R.calls.push(d); break;
+    case "guard": R.log.push({node:"publish",msg:`guard tripped: ${d.reason}`}); break;
+    case "run_finished": Object.assign(R,{status:d.status, stop_reason:d.stop_reason, article:d.article_markdown, best_version:d.best_version, activeNode:null}); R.visited.add("publish"); if(R.lastNode) R.hotEdges.add(R.lastNode+">publish"); R.log.push({node:"publish",msg:`${d.status}${d.stop_reason?" · "+d.stop_reason:""}`}); tab="article"; break;
+    case "error": R.status="failed"; R.stop_reason=d.message; R.activeNode=null; R.log.push({node:d.node||"publish",msg:"error: "+d.message}); break;
+  }
+  R.log[R.log.length-1] && (R.log[R.log.length-1].t ??= ((performance.now()-R.t0)/1000).toFixed(1)+"s");
+  renderRun();
+}
+
+/* ============================ rendering: graph ============================ */
+const NODES = [
+  {id:"researcher", x:20,  label:"Researcher", color:"var(--res)"},
+  {id:"writer",     x:185, label:"Writer",     color:"var(--wri)"},
+  {id:"editor",     x:350, label:"Editor",     color:"var(--edi)"},
+  {id:"fact_checker",x:515,label:"Fact-Checker",color:"var(--fac)"},
+  {id:"publish",    x:680, label:"Publish",    color:"var(--pub)"},
+];
+function renderFlow(){
+  const R=RUN, W=120, H=54, Y=40, svg=$("#flow");
+  const cx=id=>NODES.find(n=>n.id===id).x+W/2;
+  const hot=k=>R.hotEdges.has(k);
+  const writerSub = R.activeNode==="writer" ? (R.writerMode||"initial") : `${R.drafts.length} draft${R.drafts.length===1?"":"s"}`;
+  const sub = {researcher: R.research?`${R.research.sources.length} sources`:"", writer: R.drafts.length||R.activeNode==="writer"?writerSub:"",
+    editor: R.reviews.length?`last ${R.reviews.at(-1).overall.toFixed(1)}`:"", fact_checker: R.factChecks.length?`${Math.round(R.factChecks.at(-1).support_rate*100)}% supported`:"",
+    publish: R.status!=="running"?R.status.replaceAll("_"," "):""};
+  let s=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>`;
+  // forward edges
+  const fwd=[["researcher","writer"],["writer","editor"],["editor","fact_checker"],["fact_checker","publish"]];
+  fwd.forEach(([a,b])=>{ const x1=NODES.find(n=>n.id===a).x+W, x2=NODES.find(n=>n.id===b).x; const h=hot(a+">"+b);
+    s+=`<line class="edge ${h?"hot":""}" x1="${x1}" y1="${Y+H/2}" x2="${x2-2}" y2="${Y+H/2}" style="color:${h?"var(--accent)":"var(--line)"}" marker-end="url(#ah)"/>`; });
+  const elab=(a,b)=>`${a==="editor"&&b==="fact_checker"?"approve":a==="fact_checker"&&b==="publish"?"pass":""}`;
+  fwd.forEach(([a,b])=>{ const t=elab(a,b); if(t){ const xm=(NODES.find(n=>n.id===a).x+W+NODES.find(n=>n.id===b).x)/2; s+=`<text class="elabel ${hot(a+">"+b)?"hot":""}" x="${xm}" y="${Y+H/2+17}" text-anchor="middle">${t}</text>`; }});
+  // revise loop editor -> writer (below)
+  const hr=hot("editor>writer"), hf=hot("fact_checker>writer");
+  s+=`<path class="edge ${hr?"hot":""}" style="color:${hr?"var(--accent)":"var(--line)"}" d="M ${cx("editor")} ${Y+H} C ${cx("editor")} ${Y+H+38}, ${cx("writer")} ${Y+H+38}, ${cx("writer")} ${Y+H+3}" marker-end="url(#ah)"/>`;
+  s+=`<text class="elabel ${hr?"hot":""}" x="${(cx("editor")+cx("writer"))/2}" y="${Y+H+42}" text-anchor="middle">revise · ${R.revisions}/${R.meta.max_revisions}</text>`;
+  // fact-fix loop fact_checker -> writer (above)
+  s+=`<path class="edge ${hf?"hot":""}" style="color:${hf?"var(--accent)":"var(--line)"}" d="M ${cx("fact_checker")} ${Y} C ${cx("fact_checker")} ${Y-34}, ${cx("writer")} ${Y-34}, ${cx("writer")} ${Y-3}" marker-end="url(#ah)"/>`;
+  s+=`<text class="elabel ${hf?"hot":""}" x="${(cx("fact_checker")+cx("writer"))/2}" y="${Y-30}" text-anchor="middle">fail → fix once (skips editor)</text>`;
+  const hw=hot("writer>fact_checker");
+  if(hw) s+=`<path class="edge hot" style="color:var(--accent)" d="M ${cx("writer")+30} ${Y} C ${cx("writer")+60} ${Y-14}, ${cx("fact_checker")-60} ${Y-14}, ${cx("fact_checker")-30} ${Y-2}" marker-end="url(#ah)"/>`;
+  NODES.forEach(n=>{
+    const st = R.activeNode===n.id ? "active" : (R.status==="failed" && n.id==="publish" ? "failed" : (R.visited.has(n.id) ? "done" : ""));
+    s+=`<g class="node ${st}"><rect x="${n.x}" y="${Y}" width="${W}" height="${H}" rx="9" style="${st?`stroke:${n.color}`:""}"/>
+      <text x="${n.x+W/2}" y="${Y+23}" text-anchor="middle">${n.label}</text>
+      <text class="sub" x="${n.x+W/2}" y="${Y+40}" text-anchor="middle">${esc(sub[n.id]||"")}</text></g>`;
+  });
+  svg.innerHTML=s;
+}
+
+/* ============================ rendering: header + stats ============================ */
+function totals(){
+  const R=RUN; let tin=0,tout=0,cost=0,lat=0;
+  R.calls.forEach(c=>{tin+=c.prompt_tokens; tout+=c.completion_tokens; cost+=c.cost_usd; lat+=c.latency_ms;});
+  return {tin,tout,tok:tin+tout,cost,lat};
+}
+function renderRun(){
+  const R=RUN; if(!R) return;
+  $("#emptyState").hidden=true; $("#graphCard").hidden=false; $("#detailCard").hidden=false;
+  $("#runTitle").textContent=R.meta.topic; $("#runTitle").title=R.meta.topic;
+  $("#runType").textContent=(UI.postTypes.find(t=>t.id===R.meta.post_type)||{label:R.meta.post_type}).label;
+  $("#runId").textContent=R.meta.run_id||"…";
+  const st=$("#runStatus"); st.textContent=R.status.replaceAll("_"," ");
+  st.className="pill "+({running:"run",published:"ok",published_with_warnings:"warn",failed:"bad",cancelled:"bad"}[R.status]||"");
+  $("#runStop").hidden=!R.stop_reason; $("#runStop").textContent=R.stop_reason||"";
+  const T=totals();
+  $("#sStep").textContent=`${R.step} / ${R.maxSteps}`; $("#sRev").textContent=`${R.revisions} / ${R.meta.max_revisions}`;
+  $("#sTok").textContent=fmtInt(T.tok); $("#sCost").textContent="$"+T.cost.toFixed(4); $("#sLat").textContent=(T.lat/1000).toFixed(1)+"s";
+  renderFlow(); renderTabs(); renderPanel();
+  $("#cancelBtn").disabled = R.status!=="running"; validate();
+}
+
+/* ============================ rendering: tabs ============================ */
+function renderTabs(){
+  const R=RUN;
+  const defs=[["article","Article",R.article?"✓":""],["drafts","Drafts",R.drafts.length||""],["reviews","Reviews",R.reviews.length||""],
+    ["factcheck","Fact-check",R.factChecks.length||""],["research","Research",R.research?R.research.sources.length:""],["telemetry","Telemetry",R.calls.length||""],["log","Trace",R.log.length||""]];
+  const box=$("#tabs"); box.innerHTML="";
+  defs.forEach(([id,label,badge])=>box.appendChild(el("button",{class:"tab"+(tab===id?" on":""),role:"tab","aria-selected":String(tab===id),type:"button",onclick:()=>{tab=id;renderTabs();renderPanel();}},
+    `${label}${badge!==""?`<span class="badge">${badge}</span>`:""}`)));
+}
+function renderPanel(){
+  const R=RUN, P=$("#panel");
+  const demoNote = R.meta.demo ? `<div class="banner" style="margin-bottom:14px">Demo mode: agents are simulated in the browser and the text is placeholder content. Switch to <b>Live API</b> to run the real pipeline.</div>` : "";
+  if(tab==="article"){
+    if(!R.article){
+      const latest=R.drafts.at(-1);
+      P.innerHTML = demoNote + (latest ? `<p class="muted">Still working. Latest draft is v${latest.version}; the final article appears here when the run publishes.</p>` : `<p class="muted">The final article appears here when the run publishes.</p>`);
+      return;
+    }
+    const pt=R.meta.post_type;
+    P.innerHTML = demoNote + `<div class="toolbar"><button class="btn" type="button" id="copyBtn">Copy markdown</button><button class="btn" type="button" id="dlBtn">Download .md</button>
+      <span class="muted">published draft v${R.best_version} · ${fmtInt(words(R.article))} words</span></div><div class="article">${renderMd(R.article, pt)}</div>`;
+    $("#copyBtn").onclick=async e=>{ try{ await navigator.clipboard.writeText(R.article); e.target.textContent="Copied"; }catch(_){ e.target.textContent="Copy blocked by browser"; } setTimeout(()=>e.target.textContent="Copy markdown",1500); };
+    $("#dlBtn").onclick=()=>{ const a=el("a",{href:URL.createObjectURL(new Blob([R.article],{type:"text/markdown"})),download:(R.meta.topic.replace(/[^\w]+/g,"-").toLowerCase().slice(0,60)||"article")+".md"}); document.body.appendChild(a); a.click(); a.remove(); };
+    return;
+  }
+  if(tab==="drafts"){
+    if(!R.drafts.length){ P.innerHTML=`<p class="muted">No drafts yet.</p>`; return; }
+    if(!R.drafts.find(d=>d.version===selectedDraft)) selectedDraft=R.drafts.at(-1).version;
+    const d=R.drafts.find(x=>x.version===selectedDraft), idx=R.drafts.indexOf(d), prev=R.drafts[idx-1];
+    const rv=R.reviews.find(r=>r.draft_version===d.version);
+    let h=`<div class="toolbar"><div class="vers">`+R.drafts.map(x=>{ const r=R.reviews.find(y=>y.draft_version===x.version);
+      return `<button type="button" class="ver ${x.version===selectedDraft?"on":""}" data-v="${x.version}">v${x.version}<span class="s">${x.mode==="fact_fix"?"fix":r?r.overall.toFixed(1):"—"}${R.best_version===x.version?" ★":""}</span></button>`; }).join("")+`</div>
+      <label class="muted" style="display:flex;gap:6px;align-items:center;margin-left:auto"><input type="checkbox" id="diffT" ${showDiff?"checked":""} ${prev?"":"disabled"}> diff vs v${prev?prev.version:"–"}</label></div>`;
+    h+=`<p class="muted" style="margin-top:-4px">${esc(d.title)} · ${fmtInt(d.word_count)} words · written as <b>${esc(d.mode)}</b>${rv?` · editor ${rv.overall.toFixed(1)} (${rv.verdict})`:d.mode==="fact_fix"?" · not re-scored (goes straight to fact-check)":""}</p>`;
+    if(showDiff && prev){ h+=`<div class="diff">`+lineDiff(prev.markdown,d.markdown).map(([k,t])=>`<div class="${k==="+"?"add":k==="-"?"del":""}">${k===" "?"&nbsp;":k} ${esc(t)||"&nbsp;"}</div>`).join("")+`</div>`; }
+    else h+=`<div class="article">${renderMd(d.markdown,R.meta.post_type)}</div>`;
+    P.innerHTML=h;
+    P.querySelectorAll(".ver").forEach(b=>b.onclick=()=>{selectedDraft=+b.dataset.v; renderPanel();});
+    const dt=$("#diffT"); if(dt) dt.onchange=e=>{showDiff=e.target.checked; renderPanel();};
+    return;
+  }
+  if(tab==="reviews"){
+    if(!R.reviews.length){ P.innerHTML=`<p class="muted">No editor reviews yet.</p>`; return; }
+    P.innerHTML=R.reviews.map(r=>`<div class="review"><header><b>Round ${r.round}</b><span class="muted">draft v${r.draft_version}</span>
+      <span class="pill ${r.verdict==="approve"?"ok":"warn"}">${r.verdict}</span><span class="pill">overall ${r.overall.toFixed(2)}</span></header>
+      <div class="bars">${Object.entries(r.scores).map(([k,v])=>`<span>${esc(k)}</span><div class="bar"><i class="${v<6?"low":""}" style="width:${v*10}%"></i></div><span style="font-family:var(--mono)">${v}</span>`).join("")}</div>
+      ${r.resolved_previous?`<div class="note">Previous issues resolved: ${r.resolved_previous.resolved}/${r.resolved_previous.total}</div>`:""}
+      ${r.issues.length?`<ol class="issues">${r.issues.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:`<div class="note">No issues.</div>`}
+      <div class="note">Rule: approve if overall ≥ 8.0 and every criterion ≥ 6.${r.llm_verdict&&r.llm_verdict!==r.verdict?` LLM said “${esc(r.llm_verdict)}”; rule overrode it.`:""}</div></div>`).join("");
+    return;
+  }
+  if(tab==="factcheck"){
+    if(!R.factChecks.length){ P.innerHTML=`<p class="muted">Fact-check hasn't run yet.</p>`; return; }
+    P.innerHTML=R.factChecks.map((f,k)=>`<div class="review"><header><b>Pass ${k+1}</b><span class="muted">draft v${f.draft_version}</span>
+      <span class="pill ${f.passed?"ok":"bad"}">${f.passed?"passed":"failed"}</span><span class="pill">${Math.round(f.support_rate*100)}% supported</span>
+      <span class="pill">${f.compile==null?"g++ unavailable":f.compile?"code compiles":"compile error"}</span></header>
+      <table class="data"><tr><th>Claim</th><th>Status</th><th>Sources</th><th>Note</th></tr>
+      ${f.checks.map(c=>`<tr><td>${esc(c.claim)}</td><td><span class="st ${c.status}">${c.status}</span></td><td style="font-family:var(--mono)">${esc(c.source_ids.join(", ")||"—")}</td><td class="muted">${esc(c.note||"")}</td></tr>`).join("")}</table></div>`).join("");
+    return;
+  }
+  if(tab==="research"){
+    const r=R.research; if(!r){ P.innerHTML=`<p class="muted">Research in progress…</p>`; return; }
+    P.innerHTML=`<h3 style="margin-top:0">Queries</h3><div class="chips">${r.queries.map(q=>`<span class="chip">${esc(q)}</span>`).join("")}</div>
+      <h3>Key points</h3><ul>${r.key_points.map(x=>`<li>${inlineMd(x)}</li>`).join("")}</ul>
+      <h3>Sources</h3><ol class="sources">${r.sources.map(s=>`<li><code>${esc(s.id)}</code><b>${esc(s.title)}</b>${s.url?` · <span class="muted">${esc(s.url)}</span>`:""}<div class="muted">${esc(s.snippet)}</div></li>`).join("")}</ol>`;
+    return;
+  }
+  if(tab==="telemetry"){
+    const by={}; R.calls.forEach(c=>{ const a=by[c.agent]||(by[c.agent]={calls:0,tin:0,tout:0,lat:0,cost:0}); a.calls++; a.tin+=c.prompt_tokens; a.tout+=c.completion_tokens; a.lat+=c.latency_ms; a.cost+=c.cost_usd; });
+    const T=totals(), max=Math.max(1,...Object.values(by).map(a=>a.tin+a.tout));
+    P.innerHTML=`<div class="legend"><span><i style="background:var(--accent);opacity:.55"></i>prompt tokens</span><span><i style="background:var(--accent)"></i>completion tokens</span></div>
+      ${Object.entries(by).map(([k,a])=>`<div class="hbar"><span class="agent-${k}">${AGENT_LABEL[k]||k}</span><div class="track"><div class="in" style="width:${a.tin/max*100}%"></div><div class="out" style="width:${a.tout/max*100}%"></div></div><span style="font-family:var(--mono);text-align:right">${fmtInt(a.tin+a.tout)}</span></div>`).join("")}
+      <table class="data" style="margin-top:16px"><tr><th>Agent</th><th style="text-align:right">Calls</th><th style="text-align:right">Tokens in</th><th style="text-align:right">Tokens out</th><th style="text-align:right">Latency</th><th style="text-align:right">Cost</th></tr>
+      ${Object.entries(by).map(([k,a])=>`<tr><td class="agent-${k}">${AGENT_LABEL[k]||k}</td><td class="num">${a.calls}</td><td class="num">${fmtInt(a.tin)}</td><td class="num">${fmtInt(a.tout)}</td><td class="num">${(a.lat/1000).toFixed(2)}s</td><td class="num">$${a.cost.toFixed(4)}</td></tr>`).join("")}
+      <tr><td><b>Total</b></td><td class="num"><b>${R.calls.length}</b></td><td class="num"><b>${fmtInt(T.tin)}</b></td><td class="num"><b>${fmtInt(T.tout)}</b></td><td class="num"><b>${(T.lat/1000).toFixed(2)}s</b></td><td class="num"><b>$${T.cost.toFixed(4)}</b></td></tr></table>
+      <p class="note">Token budget ${fmtInt(R.meta.token_budget)} · used ${(T.tok/R.meta.token_budget*100).toFixed(1)}%</p>`;
+    return;
+  }
+  if(tab==="log"){
+    P.innerHTML=`<div class="log">${R.log.map(l=>`<div><span class="t">${esc(l.t||"")}</span><span class="agent-${l.node}">${esc(AGENT_LABEL[l.node]||l.node)}</span><span>${esc(l.msg)}</span></div>`).join("")}</div>`;
+  }
+}
+
+/* ============================ starting a run ============================ */
+let cancelFn=null;
+$("#composeForm").addEventListener("submit", async e=>{
+  e.preventDefault();
+  const err=validate(); $("#formErr").textContent=err; if(err) return;
+  const payload={ post_type:UI.type, topic:$("#topic").value.trim(), context:$("#context").value.trim(), audience:audienceValue(),
+    provider:$("#provider").value, max_revisions:+$("#maxRev").value, token_budget:+$("#budget").value };
+  tab="drafts"; selectedDraft=null; showDiff=false;
+  RUN=newRun({...payload, demo:UI.mode==="demo"});
+  renderRun();
+  try{
+    if(UI.mode==="demo") cancelFn = runDemo(payload, $("#scenario").value, handle);
+    else cancelFn = await runLive(payload, handle);
+  }catch(ex){ handle("error",{message:String(ex.message||ex)}); }
+});
+$("#cancelBtn").onclick=()=>{ if(cancelFn) cancelFn(); };
+
+async function runLive(payload, emit){
+  if(!UI.live && !(await probeApi())) throw new Error("API not reachable at "+(apiBase()||location.origin));
+  const r=await fetch(apiBase()+"/api/runs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  if(!r.ok){ let m=r.status+" "+r.statusText; try{ const j=await r.json(); m=j.detail?(typeof j.detail==="string"?j.detail:JSON.stringify(j.detail)):m; }catch(_){} throw new Error(m); }
+  const {run_id}=await r.json();
+  emit("run_started",{run_id});
+  const es=new EventSource(`${apiBase()}/api/runs/${run_id}/events`);
+  const types=["node_started","node_finished","research","draft","review","fact_check","call","guard","run_finished","error"];
+  let done=false;
+  types.forEach(t=>es.addEventListener(t,ev=>{ let d; try{ d=JSON.parse(ev.data);}catch(_){return;} emit(t,d); if(t==="run_finished"||t==="error"){ done=true; es.close(); } }));
+  es.onerror=()=>{ if(!done && RUN) { RUN.log.push({node:"publish",msg:"stream interrupted, reconnecting…",t:""}); renderRun(); } };
+  return async()=>{ try{ await fetch(`${apiBase()}/api/runs/${run_id}/cancel`,{method:"POST"}); }catch(_){} };
+}
+
+/* ============================ demo engine ============================
+   Simulates the graph in SPEC §5 (same routing rules, same events) so the
+   UI can be explored without a backend.                                  */
+function runDemo(p, scenario, emit){
+  let cancelled=false; const cancel=()=>{cancelled=true;};
+  const pt=UI.postTypes.find(t=>t.id===p.post_type)||DEFAULT_POST_TYPES[0];
+  const run_id="demo-"+Math.random().toString(36).slice(2,8);
+  const PRICE={in:0.59,out:0.79};
+  let step=0, tokens=0;
+  const call=(agent,round,tin,tout)=>{ const j=v=>Math.round(v*(0.85+Math.random()*0.3)); tin=j(tin); tout=j(tout); tokens+=tin+tout;
+    emit("call",{agent,round,prompt_tokens:tin,completion_tokens:tout,latency_ms:Math.round(400+tout*0.9+Math.random()*300),cost_usd:(tin*PRICE.in+tout*PRICE.out)/1e6,model:"llama-3.3-70b-versatile (simulated)"}); };
+  const guard=()=>{ if(cancelled) throw {halt:"cancelled"}; };
+  const node=async(name,extra={},ms=900)=>{ guard(); if(name!=="publish") step++; emit("node_started",{node:name,step,...extra}); await sleep(ms); guard(); };
+  const scen={ happy:{ed:["approve"],fc:[true]}, revise1:{ed:["revise","approve"],fc:[true]},
+    exhaust:{ed:["revise","revise","revise","revise"],fc:[true]}, factfix:{ed:["revise","approve"],fc:[false,true]}, factfail:{ed:["approve"],fc:[false,false]} }[scenario];
+  const scoreSets={ approve:[{accuracy:9,depth:8,clarity:8,structure:9,density:8},{accuracy:8,depth:8,clarity:9,structure:8,density:8}],
+    revise:[{accuracy:8,depth:5,clarity:7,structure:7,density:6},{accuracy:8,depth:7,clarity:8,structure:8,density:7},{accuracy:8,depth:8,clarity:8,structure:8,density:7},{accuracy:8,depth:7,clarity:7,structure:8,density:7}] };
+  let ai=0, ri=0;
+
+  (async()=>{
+    try{
+      emit("run_started",{run_id});
+      // Researcher
+      await node("researcher",{},1100);
+      call("researcher",0,420,180); call("researcher",0,2600,900);
+      const research=demoResearch(p.topic,pt); emit("research",research);
+      emit("node_finished",{node:"researcher",summary:`${research.sources.length} sources, ${research.key_points.length} key points`});
+      // Writer v1
+      let version=1, revisionRound=0, issues=[];
+      await node("writer",{mode:"initial"},1300); call("writer",0,3100,1900);
+      let drafts=[{version,mode:"initial",...demoDraft(p,pt,version,[])}]; emit("draft",{...drafts[0],revision_round:0});
+      emit("node_finished",{node:"writer",summary:`draft v1 · ${drafts[0].word_count} words`});
+      let stop_reason=null, reviews=[];
+      // Editor loop
+      for(let round=1;;round++){
+        await node("editor",{round},1000); call("editor",round,3300,520);
+        const verdictWanted=scen.ed[Math.min(round-1,scen.ed.length-1)];
+        const scores= verdictWanted==="approve" ? scoreSets.approve[ai++%2] : scoreSets.revise[ri++%4];
+        const overall=Object.values(scores).reduce((a,b)=>a+b,0)/5;
+        const verdict=(overall>=8 && Math.min(...Object.values(scores))>=6)?"approve":"revise";
+        const llm_verdict = (round===1 && verdict==="revise" && scenario==="revise1") ? "approve" : verdict; // show a rule override once
+        issues = verdict==="revise" ? demoIssues(pt,round) : [];
+        const rv={round,draft_version:version,scores,overall,verdict,llm_verdict,issues,resolved_previous: round>1?{resolved:Math.max(1,reviews.at(-1).issues.length-1),total:reviews.at(-1).issues.length}:null};
+        reviews.push(rv); emit("review",rv);
+        emit("node_finished",{node:"editor",summary:`round ${round}: ${overall.toFixed(1)} → ${verdict}`});
+        if(verdict==="approve") break;
+        if(revisionRound>=p.max_revisions){ stop_reason="revision_budget_exhausted"; break; }
+        revisionRound++; version++;
+        await node("writer",{mode:"revision",round:revisionRound},1300); call("writer",revisionRound,2900,2000);
+        const d={version,mode:"revision",...demoDraft(p,pt,version,issues)}; drafts.push(d); emit("draft",{...d,revision_round:revisionRound});
+        emit("node_finished",{node:"writer",summary:`draft v${version} addresses ${issues.length} issues`});
+      }
+      // best draft = highest editor overall
+      let best=drafts.reduce((b,d)=>{ const s=reviews.find(r=>r.draft_version===d.version)?.overall??-1; const bs=reviews.find(r=>r.draft_version===b.version)?.overall??-1; return s>bs?d:b; },drafts[0]);
+      // Fact-check (+ one fix)
+      let passed=false, fixUsed=false, fcCount=0, fc;
+      while(true){
+        await node("fact_checker",{},1200); call("fact_checker",0,2400,800);
+        const want=scen.fc[Math.min(fcCount,scen.fc.length-1)]; fcCount++;
+        fc=demoFactCheck(p.topic,pt,want,best.version,fixUsed); passed=fc.passed; emit("fact_check",fc);
+        emit("node_finished",{node:"fact_checker",summary:`${Math.round(fc.support_rate*100)}% supported → ${fc.passed?"pass":"fail"}`});
+        if(passed || fixUsed) break;
+        fixUsed=true; version++;
+        await node("writer",{mode:"fact_fix"},1200); call("writer",0,2700,1800);
+        const d={version,mode:"fact_fix",...demoDraft(p,pt,version,["fact-fix: hedge unsupported claims"],true)}; drafts.push(d); emit("draft",{...d,revision_round:revisionRound});
+        emit("node_finished",{node:"writer",summary:`fact-fix draft v${version}`});
+        best=d;
+      }
+      await node("publish",{},500);
+      let article=best.markdown;
+      const status=passed?"published":"published_with_warnings";
+      if(!passed){ const bad=fc.checks.filter(c=>c.status!=="supported"); article+=`\n\n## Appendix: unverified claims\n\n`+bad.map(c=>`- ${c.claim} (${c.status})`).join("\n"); }
+      emit("run_finished",{status,stop_reason,article_markdown:article,best_version:best.version,total_tokens:tokens});
+    }catch(ex){
+      if(ex && ex.halt==="cancelled"){ emit("run_finished",{status:"cancelled",stop_reason:"cancelled",article_markdown:null,best_version:null}); }
+      else emit("error",{message:String(ex&&ex.message||ex)});
+    }
+  })();
+  return cancel;
+}
+
+function demoResearch(topic,pt){
+  const t=topic;
+  const sources=[
+    {id:"S1",title:`${t} — CP-Algorithms`,url:"https://cp-algorithms.com/",snippet:`Reference description of ${t}, including the standard construction and complexity analysis.`},
+    {id:"S2",title:`${t} — Wikipedia`,url:"https://en.wikipedia.org/",snippet:`Encyclopedic overview of ${t}, its history and formal definition.`},
+    {id:"S3",title:`Codeforces blog: ${t} tutorial`,url:"https://codeforces.com/blog/",snippet:`Community tutorial with practice problems and implementation tips.`},
+    {id:"S4",title:`USACO Guide — ${t}`,url:"https://usaco.guide/",snippet:`Guided module with worked examples and common mistakes.`},
+    {id:"S5",title:`CSES Problem Set`,url:"https://cses.fi/problemset/",snippet:`Practice problems relevant to ${t}.`},
+    {id:"S6",title:`Lecture notes on ${t}`,url:null,snippet:`University lecture notes covering proofs of correctness.`}];
+  return { queries:[`${t} tutorial`,`${t} time complexity`,`${t} codeforces problems`,`${t} common mistakes`],
+    key_points:[`Standard construction of ${t} and when it applies [S1]`,`Formal definition and invariants [S2]`,`Typical time complexity and memory usage [S1, S4]`,`Two canonical practice problems [S3, S5]`,`Most frequent implementation bug and how to avoid it [S4]`,`Proof sketch of correctness [S6]`],
+    subtopics:pt.sections, sources };
+}
+function demoDraft(p,pt,version,issues,factFix=false){
+  const t=p.topic, T=t.charAt(0).toUpperCase()+t.slice(1);
+  const ctx=p.context?` The brief asked for: “${p.context.slice(0,140)}${p.context.length>140?"…":""}”`:"";
+  const fill=(sec,i)=>`This section covers ${sec.toLowerCase()} for ${t}, written for ${p.audience}. Placeholder text stands in for the Writer agent's output [S${(i%5)+1}].${i===0?ctx:""}`+(version>1&&i<issues.length?` *Revised in v${version} to address: ${issues[i].replace(/\.$/,"")}.*`:"")+(factFix&&i===2?" The previously unsupported claim here is now hedged and cited [S1].":"");
+  let md;
+  if(pt.id==="linkedin"){
+    md=`**${T}: one thing I learned.**\n\n${fill("the hook",0)}\n\n${fill("the insight",1)}\n\n${fill("the takeaway",2)}\n\nWhat would you add? #competitiveprogramming #algorithms`;
+  } else if(pt.id==="thread"){
+    const n=6+Math.min(version,3)-1; md=Array.from({length:n},(_,i)=>`${i+1}/${n} ${i===0?`${T}, explained in ${n} posts. 🧵`:i===n-1?"That's it. Bookmark for your next contest.":`Point ${i} about ${t}: placeholder text for the Writer agent's post [S${(i%5)+1}].`}`).join("\n\n");
+  } else {
+    md=`# ${T}${pt.id==="cheatsheet"?" — cheat sheet":pt.id==="editorial"?" — editorial":""}\n\n`;
+    pt.sections.forEach((s,i)=>{
+      md+=`## ${s}\n\n`;
+      if(/implementation|template/i.test(s) && pt.code!=="none"){
+        md+="```cpp\n#include <bits/stdc++.h>\nusing namespace std;\n\n// "+t+" — template (placeholder)\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    int n, q;\n    cin >> n >> q;\n"+(version>1?"    // v"+version+": handles n = 1 edge case\n":"")+"    return 0;\n}\n```\n\n";
+      } else if(/complexity/i.test(s)){
+        md+=`| Operation | Time | Space |\n|---|---|---|\n| Build | O(n) | O(n) |\n| Query | O(log n) | O(1) |\n| Update | O(log n) | O(1) |\n\n${fill(s,i)}\n\n`;
+      } else if(/pitfalls|gotchas|practice/i.test(s)){
+        md+=`- ${fill(s,i)}\n- Off-by-one errors in inclusive vs exclusive bounds [S4].\n${version>1?"- Overflow: use `long long` for sums.\n":""}\n`;
+      } else md+=`${fill(s,i)}\n\n`;
+    });
+  }
+  return { title:T, markdown:md.trim(), word_count:words(md) };
+}
+function demoIssues(pt,round){
+  const pool={ tutorial:["Section \"Complexity\" states O(log n) per update without explaining why lazy tags keep it logarithmic.","\"Worked example\" skips the push-down step between the second and third query.","\"Common pitfalls\" omits integer overflow on range sums.","Code does not handle n = 1."],
+    editorial:["\"Why it works\" asserts the greedy choice without an exchange argument.","Constraints (n ≤ 2·10^5) are never tied to the chosen complexity.","Implementation reads input in a format that differs from the statement."],
+    cheatsheet:["\"Variants\" lists 2D version but gives no template for it.","Complexity table is missing memory column for the persistent variant."],
+    blog:["Hook takes 3 paragraphs to reach the point.","\"An example\" uses an input too small to show why the idea matters."],
+    linkedin:["Hook is generic; open with the concrete result.","Takeaway repeats the insight instead of adding a call to action."],
+    thread:["Post 3 exceeds 280 characters.","Post 1 does not say what the reader will learn."] }[pt.id]||["Depth is lacking in the main section."];
+  return pool.slice(0, Math.max(1, pool.length-(round-1)));
+}
+function demoFactCheck(topic,pt,passed,version,afterFix){
+  const claims=[[`${topic} supports queries in O(log n) time`,"supported",["S1"]],[`Building the structure takes O(n)`,"supported",["S1","S4"]],[`The formal definition matches the standard one`,"supported",["S2"]],
+    [`The two practice problems are on CSES and Codeforces`,"supported",["S3","S5"]],[`The technique was first published in 1979`,passed?"supported":"unsupported",passed?["S2"]:[]],
+    [`Using long long for sums avoids overflow for n ≤ 2·10^5`,passed||afterFix?"supported":"contradicted",["S4"]],[`The code handles n = 1`,!passed&&afterFix?"unsupported":"supported",[]]];
+  const checks=claims.slice(0,pt.code==="none"?5:7).map(([claim,status,source_ids])=>({claim,status,source_ids,note:status==="supported"?null:status==="contradicted"?"Draft used int; source says sums can reach 2·10^14.":"No source or test covers this."}));
+  const sup=checks.filter(c=>c.status==="supported").length;
+  return { draft_version:version, checks, support_rate:sup/checks.length, passed: sup/checks.length>=0.85 && !checks.some(c=>c.status==="contradicted"), compile: pt.code==="none"?null:true };
+}
+
+/* ============================ boot ============================ */
+selectType(UI.type);
+(async()=>{
+  const isHttp=/^https?:/.test(location.protocol);
+  setMode("demo");
+  if(isHttp && await probeApi()) setMode("live");
+})();
+</script>
+</body>
+</html>

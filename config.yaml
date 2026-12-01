@@ -1,0 +1,17 @@
+provider: gemini               # groq | gemini | openai | mock  (Groq free tier: 8k tokens/min is below single requests)
+model: gemini-2.5-flash
+judge_model: gpt-4o-mini        # must be another model family than `model`
+max_revisions: 3
+max_steps: auto                # = 2 * max_revisions + 6
+token_budget: 80000            # worst legal path is ~65–75k tokens for tutorial
+approve_threshold: 8.0
+min_criterion_score: 6
+temperature: { researcher: 0.3, writer: 0.7, editor: 0.2, fact_checker: 0.0 }
+token_estimates: { researcher: 4000, writer: 6000, editor: 5000, fact_checker: 6000 }
+prices_per_million:
+  llama-3.3-70b-versatile: { in: 0.59, out: 0.79 }
+api:
+  host: 127.0.0.1
+  port: 8000
+  max_concurrent_runs: 2
+  cors_origins: []
