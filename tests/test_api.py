@@ -225,3 +225,18 @@ def test_article_404_until_published(tmp_path):
 def test_frontend_served(client):
     r = client.get("/")
     assert r.status_code == 200 and "DEFAULT_POST_TYPES" in r.text
+
+
+def test_config_ceilings_cap_what_a_client_asks_for(tmp_path):
+    """The web UI always sends max_revisions=3 and token_budget=80000; config.yaml can lower both."""
+    app = create_app(mock=True, runs_dir=tmp_path, mock_latency_s=0, cxx=None,
+                     config=Config(max_revisions=1, token_budget=50_000))
+    with TestClient(app) as c:
+        rid = c.post("/api/runs", json={**BODY, "max_revisions": 3, "token_budget": 80_000}).json()["run_id"]
+        wait_done(c, rid)
+        rec = app.state.manager.runs[rid]
+        assert rec.state.max_revisions == 1 and rec.state.token_budget == 50_000
+        rid = c.post("/api/runs", json={**BODY, "max_revisions": 0, "token_budget": 20_000}).json()["run_id"]
+        wait_done(c, rid)
+        rec = app.state.manager.runs[rid]
+        assert rec.state.max_revisions == 0 and rec.state.token_budget == 20_000     # lower asks are kept

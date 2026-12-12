@@ -186,10 +186,35 @@ _QUERY_SUFFIXES = ["tutorial", "time complexity", "implementation", "example pro
 
 def default_queries(profile: PostTypeProfile, topic: str) -> dict[str, Any]:
     n = profile.research.n_queries
+    angles = profile.research.angles
+    if angles:                      # planning profiles: angles first, then one query per angle (cycling)
+        return {"angles": list(angles),
+                "queries": [f"{topic} {angles[i % len(angles)]}" + ("" if i < len(angles) else f" overview {i // len(angles)}")
+                            for i in range(n)]}
     return {"queries": [f"{topic} {_QUERY_SUFFIXES[i % len(_QUERY_SUFFIXES)]}" for i in range(n)]}
 
 
+def _general_notes(profile: PostTypeProfile, topic: str) -> dict[str, Any]:
+    return {
+        "key_points": [
+            f"{topic} began with a documented sequence of decisions and events [S1]",
+            f"Supporters of {topic} cite measurable results, and the source attributes them to named bodies [S2]",
+            f"Critics of {topic} raise specific objections, attributed in the source [S3]",
+            f"Official figures on {topic} are given with dates [S1, S4]",
+            f"Independent estimates differ from official figures on {topic} [S3, S4]",
+            f"The outcome of {topic} is assessed differently by different sources [S2, S3]",
+        ],
+        "subtopics": list(profile.sections),
+        "examples": [f"A dated event in {topic} [S1]", f"A second dated event in {topic} [S2]",
+                     f"A third documented case in {topic} [S3]"],
+        "complexity_facts": [f"A headline figure for {topic}, as published [S4]"],
+        "pitfalls": [f"A disputed point about {topic}: sources disagree on its cause [S3]"],
+    }
+
+
 def default_research_notes(profile: PostTypeProfile, topic: str) -> dict[str, Any]:
+    if profile.general:
+        return _general_notes(profile, topic)
     light = profile.id in ("linkedin", "thread")
     return {
         "key_points": [
@@ -270,8 +295,19 @@ def _title(profile: PostTypeProfile, topic: str) -> str:
     return t + suffix
 
 
-def _sentence(i: int, topic: str) -> str:
-    return _FILLER[i % len(_FILLER)].format(T=topic[:1].upper() + topic[1:], t=topic, n=i % 4 + 1)
+_FILLER_GENERAL = [
+    "According to [S{n}], {t} developed over several years and was shaped by decisions taken at specific moments.",
+    "Supporters argue that {t} produced measurable benefits, while critics point to costs and unintended effects [S{n}].",
+    "The sources give dates and figures for {t}, and where they differ the difference is noted rather than hidden [S{n}].",
+    "One source describes {t} as a turning point, another as a continuation of earlier trends [S{n}].",
+    "Reporting on {t} agrees on the main sequence of events but not on how much each factor mattered [S{n}].",
+    "Official figures on {t} are cited as published, and independent estimates are labelled as such [S{n}].",
+]
+
+
+def _sentence(i: int, topic: str, general: bool = False) -> str:
+    pool = _FILLER_GENERAL if general else _FILLER
+    return pool[i % len(pool)].format(T=topic[:1].upper() + topic[1:], t=topic, n=i % 4 + 1)
 
 
 def default_draft(profile: PostTypeProfile, topic: str) -> dict[str, Any]:
@@ -301,7 +337,7 @@ def _sectioned(profile: PostTypeProfile, topic: str, title: str) -> str:
     if profile.code == "required" and not code_done:  # no obvious section: put code in the last one
         fixed[-1] = (fixed[-1] + "\n\n" + _CPP).strip()
 
-    prose: list[list[str]] = [[_sentence(i, topic)] for i in range(len(profile.sections))]
+    prose: list[list[str]] = [[_sentence(i, topic, profile.general)] for i in range(len(profile.sections))]
 
     def render() -> str:
         parts = [f"# {title}"]
@@ -314,7 +350,7 @@ def _sectioned(profile: PostTypeProfile, topic: str, title: str) -> str:
 
     k = len(profile.sections)
     while count_words(render()) < target:
-        prose[k % len(prose)].append(_sentence(k, topic))
+        prose[k % len(prose)].append(_sentence(k, topic, profile.general))
         k += 1
     return render()
 
@@ -324,7 +360,7 @@ def _free_form(profile: PostTypeProfile, topic: str) -> str:
     target = (lo + hi) // 2
     T = topic[:1].upper() + topic[1:]
     hook = f"**{T}: one thing I learned the hard way.**"
-    paras: list[list[str]] = [[_sentence(0, topic)], [_sentence(1, topic)], [_sentence(2, topic)]]
+    paras: list[list[str]] = [[_sentence(i, topic, profile.general)] for i in range(3)]
     close = "What would you add? #algorithms #competitiveprogramming"
 
     def render() -> str:
@@ -332,7 +368,7 @@ def _free_form(profile: PostTypeProfile, topic: str) -> str:
 
     k = 3
     while count_words(render()) < target:
-        paras[k % 3].append(_sentence(k, topic))
+        paras[k % 3].append(_sentence(k, topic, profile.general))
         k += 1
     return render()
 
@@ -345,7 +381,7 @@ def _thread(profile: PostTypeProfile, topic: str) -> str:
     T = topic[:1].upper() + topic[1:]
     bodies = [f"{T}, explained in {n} posts. By the end you will know when to reach for it and how to code it. 🧵"]
     for i in range(1, n - 1):
-        bodies.append(_sentence(i, topic) + " " + _sentence(i + 3, topic))
+        bodies.append(_sentence(i, topic, profile.general) + " " + _sentence(i + 3, topic, profile.general))
     bodies.append("That's the whole idea. Bookmark this for your next contest and try one practice problem today.")
 
     posts = []

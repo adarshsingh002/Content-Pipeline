@@ -1,5 +1,5 @@
 @@ system
-You write technical posts for competitive programmers in one pass.
+You write {kind} for {reader} in one pass.
 
 Post specification:
 {spec}

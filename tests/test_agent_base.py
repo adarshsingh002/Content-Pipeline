@@ -154,3 +154,34 @@ def test_provider_rejected_json_exhausted_raises_agent_error():
     with pytest.raises(AgentError) as ei:
         EchoAgent(deps(llm))(st())
     assert [c.attempt for c in ei.value.calls] == [1, 2, 3]
+
+
+def test_parse_retry_echoes_a_truncated_bad_reply():
+    from pydantic import BaseModel
+    from helpers import make_deps
+    from pipeline.agents.base import BaseAgent
+    from pipeline.llm.mock import MockLLM
+    from pipeline.telemetry import Telemetry
+    from helpers import make_state
+
+    class Out(BaseModel):
+        x: int
+
+    class A(BaseAgent):
+        name = "writer"
+
+    bad = "not json " * 1000
+    llm = MockLLM(script={"writer": [bad, '{"x": 1}']})
+    deps, _ = make_deps(llm)
+    state = make_state()
+    A(deps).ask(Telemetry(state, config=deps.config), [{"role": "user", "content": "hi"}], Out)
+    echoed = llm.calls[1].messages[-2]["content"]
+    assert len(echoed) < 1600 and echoed.endswith("…(truncated)")
+
+
+def test_writer_snippets_are_capped():
+    from pipeline.agents.writer import render_sources
+    from pipeline.state import Source
+
+    s = Source(id="S1", title="t", url=None, snippet="word " * 200, content="c")
+    assert len(render_sources([s], 300)) < 340 and len(render_sources([s])) > 900

@@ -35,8 +35,10 @@ def profiles() -> dict[str, PostTypeProfile]:
     return load_post_types()
 
 
-def test_all_six_profiles_load_in_order(profiles):
-    assert list(profiles) == ["tutorial", "editorial", "cheatsheet", "blog", "linkedin", "thread"]
+def test_all_profiles_load_in_order(profiles):
+    # the six original profiles first and unchanged; the general-topic ones are appended after them
+    assert list(profiles) == ["tutorial", "editorial", "cheatsheet", "blog", "linkedin", "thread",
+                              "explainer", "biography", "news_brief", "report"]
     assert all(isinstance(p, PostTypeProfile) for p in profiles.values())
 
 

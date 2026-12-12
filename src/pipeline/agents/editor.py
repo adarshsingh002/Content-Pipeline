@@ -79,7 +79,7 @@ class Editor(BaseAgent):
             max_issues=MAX_ISSUES, topic=state.topic, audience=state.audience,
             user_context=user_context_block(state.context),
             key_points=bullets(state.research.key_points if state.research else []),
-            previous=previous, draft=draft.markdown)
+            previous=previous, draft=draft.markdown, **profile.prompt_values(self.name))
 
         def check(o: EditorOut) -> None:
             if rnd >= 2 and o.resolved_previous is None:

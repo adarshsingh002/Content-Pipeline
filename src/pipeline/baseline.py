@@ -77,7 +77,7 @@ def run_baseline(
     system_name = "baseline_b" if target_tokens else "baseline_a"
     blocks = load_prompt("baseline")
     values = dict(spec=render_spec(profile), type_guidance=profile.writer_guidance.strip(), topic=topic,
-                  audience=audience, budget="")
+                  audience=audience, budget="", **profile.prompt_values("baseline"))
 
     max_tokens = None
     if target_tokens:

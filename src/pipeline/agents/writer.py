@@ -32,9 +32,7 @@ class WriterOut(BaseModel):
 
 
 def render_spec(p: PostTypeProfile) -> str:
-    code = {"required": "REQUIRED. Include at least one fenced code block"
-                        + (" of complete ICPC-style C++17 (```cpp)" if p.id in {"tutorial", "editorial", "cheatsheet"} else "")
-                        + ".",
+    code = {"required": "REQUIRED. Include at least one fenced code block" + p.code_instruction + ".",
             "optional": "optional; include a short fenced code block only if it helps.",
             "none": "NONE. Do not include any fenced code blocks."}[p.code]
     sections = ("use exactly these `## ` headings, in this order: " + " → ".join(p.sections)
@@ -54,13 +52,16 @@ def render_spec(p: PostTypeProfile) -> str:
     return "\n".join(lines)
 
 
-def render_sources(sources: list[Source]) -> str:
-    """Sources as the Writer/Editor may see them: never Source.content."""
-    return "\n".join(f"[{s.id}] {s.title}{f' — {s.url}' if s.url else ''}\n    {s.snippet}"
+def render_sources(sources: list[Source], snippet_chars: int | None = None) -> str:
+    """Sources as the Writer/Editor may see them: never Source.content. Snippets are cut to `snippet_chars`."""
+    def snip(s: Source) -> str:
+        return s.snippet if snippet_chars is None or len(s.snippet) <= snippet_chars \
+            else s.snippet[:snippet_chars].rsplit(" ", 1)[0] + "…"
+    return "\n".join(f"[{s.id}] {s.title}{f' — {s.url}' if s.url else ''}\n    {snip(s)}"
                      for s in sources) or "(none)"
 
 
-def render_research(notes: ResearchNotes | None) -> str:
+def render_research(notes: ResearchNotes | None, snippet_chars: int | None = None) -> str:
     if notes is None:
         return "(no research available)"
     return "\n\n".join([
@@ -69,7 +70,7 @@ def render_research(notes: ResearchNotes | None) -> str:
         "Examples:\n" + bullets(notes.examples),
         "Complexity facts:\n" + bullets(notes.complexity_facts),
         "Pitfalls:\n" + bullets(notes.pitfalls),
-        "Sources:\n" + render_sources(notes.sources),
+        "Sources:\n" + render_sources(notes.sources, snippet_chars),
     ])
 
 
@@ -97,7 +98,8 @@ class Writer(BaseAgent):
         profile = self.profile(state)
         mode = state.writer_mode
         revision_round = state.revision_round + (1 if mode == "revision" else 0)
-        system_values = dict(spec=render_spec(profile), type_guidance=profile.writer_guidance.strip())
+        system_values = dict(spec=render_spec(profile), type_guidance=profile.writer_guidance.strip(),
+                             **profile.prompt_values(self.name))
 
         if mode == "initial":
             messages = self.prompt("initial", **system_values, **self._brief(state))
@@ -118,7 +120,8 @@ class Writer(BaseAgent):
             claims = "\n".join(f"- [{c.status}] {c.claim}" + (f" — note: {c.note}" if c.note else "")
                                + (f" (sources: {', '.join(c.source_ids)})" if c.source_ids else "")
                                for c in bad) or "(none)"
-            sources = render_sources(state.research.sources if state.research else [])
+            sources = render_sources(state.research.sources if state.research else [],
+                                     self.config.limits.snippet_chars)
             messages = self.prompt("fact_fix", **system_values, draft=checked.markdown, claims=claims,
                                    sources=sources)
 
@@ -134,7 +137,6 @@ class Writer(BaseAgent):
         return {"drafts": [*state.drafts, draft], "revision_round": revision_round,
                 "writer_mode": "initial"}, summary
 
-    @staticmethod
-    def _brief(state: PipelineState) -> dict[str, str]:
+    def _brief(self, state: PipelineState) -> dict[str, str]:
         return dict(topic=state.topic, audience=state.audience, user_context=user_context_block(state.context),
-                    research=render_research(state.research))
+                    research=render_research(state.research, self.config.limits.snippet_chars))

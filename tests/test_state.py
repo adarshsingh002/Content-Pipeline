@@ -120,7 +120,8 @@ def test_count_words_matches_frontend_regex():
 
 def test_config_matches_spec():
     cfg = load_config()
-    assert cfg == Config()                     # config.yaml equals the §12 defaults
+    # config.yaml equals the built-in defaults except the deliberately tighter per-run ceilings
+    assert cfg == Config(max_revisions=1, token_budget=50_000)
     assert cfg.prices_per_million["llama-3.3-70b-versatile"].in_ == 0.59
-    assert cfg.step_cap() == 12 and cfg.step_cap(0) == 6
+    assert Config().step_cap() == 12 and Config().step_cap(0) == 6 and cfg.step_cap() == 8
     assert Config(max_steps=20).step_cap(3) == 20

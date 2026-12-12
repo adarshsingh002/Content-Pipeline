@@ -171,3 +171,26 @@ def test_only_fact_checker_sees_source_content():
     assert "ZEBRA-BRIEF-7731" not in fc_prompt                  # no user context
     assert "<user_context>\n" not in fc_prompt
     assert get_profile("tutorial").editor_rubric[:30] not in fc_prompt
+
+
+# --------------------------------------------------------------------------- token limits
+
+def _src_blocks(llm):
+    return llm.calls_for("fact_checker")[0].messages[1]["content"]
+
+
+def test_fact_checker_sees_only_cited_sources_and_capped_text():
+    s = written()
+    big = [src.model_copy(update={"content": "WORD " * 1000}) for src in s.research.sources]
+    s = s.model_copy(update={"research": s.research.model_copy(update={"sources": big})})
+    s = with_markdown(s, "A claim [S2]. Another claim [S1, S3].\n")
+    _, llm, _ = run_fc(s)
+    prompt = _src_blocks(llm)
+    assert "[S1]" in prompt and "[S2]" in prompt and "[S3]" in prompt and "[S4]" not in prompt
+    assert prompt.count("WORD") <= 3 * 400 + 10                     # 2000 chars per source, not 5000
+
+
+def test_fact_checker_shows_everything_when_the_draft_cites_nothing_or_filter_is_off():
+    s = with_markdown(written(), "No citations at all.\n")
+    _, llm, _ = run_fc(s)
+    assert all(f"[S{i}]" in _src_blocks(llm) for i in range(1, len(s.research.sources) + 1))

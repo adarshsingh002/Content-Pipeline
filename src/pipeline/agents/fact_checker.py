@@ -30,6 +30,7 @@ from pipeline.events import FactCheckEvent
 from pipeline.state import ClaimCheck, Draft, FactCheckReport, PipelineState, best_draft
 from pipeline.telemetry import Telemetry
 
+CITE = re.compile(r"\[(S\d+(?:\s*,\s*S\d+)*)\]")
 CPP_BLOCK = re.compile(r"^[ \t]*```[ \t]*(?:cpp|c\+\+|cc|cxx)[^\n]*\n(.*?)^[ \t]*```", re.S | re.M | re.I)
 COMPILE_TIMEOUT_S = 60
 
@@ -87,6 +88,10 @@ def compile_cpp(blocks: list[str], cxx: str | None) -> CompileResult:
     return CompileResult(True)
 
 
+def _cut(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
+
+
 def target_draft(state: PipelineState) -> Draft | None:
     fixes = [d for d in state.drafts if d.mode == "fact_fix"]
     if fixes:
@@ -103,23 +108,36 @@ class FactChecker(BaseAgent):
     def compiler(self) -> str | None:
         return shutil.which("g++") if self.deps.cxx == "auto" else self.deps.cxx
 
+    def sources_to_show(self, draft: Draft, sources: list) -> list:
+        """Only the sources the draft cites (a claim can only be supported by a source it cites). If it cites
+        none, show them all so uncited claims are still judged against the evidence."""
+        if not self.config.limits.fact_check_only_cited:
+            return sources
+        cited = {i.strip() for m in CITE.findall(draft.markdown) for i in m.split(",")}
+        picked = [s for s in sources if s.id in cited]
+        return picked or sources
+
     def run(self, state: PipelineState, tel: Telemetry) -> tuple[dict[str, Any], str]:
         draft = target_draft(state)
         if draft is None:
             raise AgentError(self.name, "no draft to fact-check")
-        spec = self.profile(state).fact_check
+        profile = self.profile(state)
+        spec = profile.fact_check
         lo, hi = spec.claims
         sources = state.research.sources if state.research else []
         known = {s.id for s in sources}
-        source_text = "\n\n".join(f"[{s.id}] {s.title}{f' — {s.url}' if s.url else ''}\n{s.content}"
-                                  for s in sources) or "(no sources: every claim is unsupported)"
+        shown = self.sources_to_show(draft, sources)
+        limit = self.config.limits.fact_check_source_chars
+        source_text = "\n\n".join(f"[{s.id}] {s.title}{f' — {s.url}' if s.url else ''}\n{_cut(s.content, limit)}"
+                                  for s in shown) or "(no sources: every claim is unsupported)"
 
         def check(o: FactOut) -> None:
             if len(o.checks) < lo:
                 raise OutputCheckError(f"only {len(o.checks)} claims; extract at least {lo}")
 
         out = self.ask(tel, self.prompt("user", claims_min=lo, claims_max=hi, sources=source_text,
-                                        version=draft.version, draft=draft.markdown),
+                                        version=draft.version, draft=draft.markdown,
+                                        **profile.prompt_values(self.name)),
                        FactOut, round=len(state.fact_checks) + 1, check=check)
 
         checks: list[ClaimCheck] = []
@@ -130,7 +148,8 @@ class FactChecker(BaseAgent):
                 status, note = "unsupported", "no valid source id cited" + (f"; {note}" if note else "")
             checks.append(ClaimCheck(claim=c.claim, status=status, source_ids=ids, note=note))
 
-        comp = compile_cpp(extract_cpp(draft.markdown), self.compiler())
+        blocks = extract_cpp(draft.markdown) if profile.compiles_code else []   # only profiles that ask for code
+        comp = compile_cpp(blocks, self.compiler())
         if comp.ok is False:
             checks.append(ClaimCheck(claim="code compiles", status="contradicted", source_ids=[],
                                      note=f"g++ -std=c++17 -fsyntax-only: {comp.error}"))

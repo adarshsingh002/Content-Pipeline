@@ -13,7 +13,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-__all__ = ["APIConfig", "Config", "Price", "load_config", "REPO_ROOT"]
+__all__ = ["APIConfig", "Config", "LimitsConfig", "Price", "RagConfig", "load_config", "REPO_ROOT"]
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = PACKAGE_DIR.parent.parent
@@ -31,6 +31,33 @@ class APIConfig(BaseModel):
     port: int = 8000
     max_concurrent_runs: int = 2
     cors_origins: list[str] = []
+
+
+class LimitsConfig(BaseModel):
+    """How much text flows between agents and the LLM. Smaller = fewer tokens per call."""
+
+    snippet_chars: int = Field(300, ge=100, le=800)             # per-source snippet shown to Researcher notes, Writer
+    fact_check_source_chars: int = Field(2000, ge=300, le=4000)  # per-source text sent to the Fact-Checker
+    fact_check_only_cited: bool = True                          # Fact-Checker sees only sources the draft cites
+    retry_echo_chars: int = Field(1500, ge=200)                 # bad reply echoed back on a parse retry
+
+
+class RagConfig(BaseModel):
+    """Retrieval-augmented research (docs/DESIGN.md). Off by default: existing runs are unchanged."""
+
+    enabled: bool = False
+    top_k: int = Field(4, ge=1, le=20)                 # chunks retrieved per query and per section
+    chunk_size: int = Field(1200, ge=200, le=4000)     # characters
+    chunk_overlap: int = Field(150, ge=0)
+    max_pages: int = Field(12, ge=1, le=40)            # pages scraped and indexed per run
+    embedder: Literal["auto", "provider", "bm25", "mock"] = "auto"
+    timeout_s: float = Field(10.0, gt=0)               # per page fetch
+    max_chunks_per_url: int = Field(1, ge=1, le=4)     # distinct pages beat repeated chunks of one page
+    prefer_authoritative: bool = True                  # encyclopaedias, .gov/.edu, NGOs, wires before blogs and social posts
+
+    def model_post_init(self, _ctx) -> None:
+        if self.chunk_overlap >= self.chunk_size // 2:
+            raise ValueError("rag.chunk_overlap must be less than half of rag.chunk_size")
 
 
 class Config(BaseModel):
@@ -52,6 +79,8 @@ class Config(BaseModel):
         "llama-3.3-70b-versatile": Price(in_=0.59, out=0.79),
     }
     api: APIConfig = APIConfig()
+    rag: RagConfig = RagConfig()
+    limits: LimitsConfig = LimitsConfig()
 
     def step_cap(self, max_revisions: int | None = None) -> int:
         """Agent-step cap for a run (§6.5). `auto` = 2 * max_revisions + 6."""

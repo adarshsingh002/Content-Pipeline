@@ -1,0 +1,199 @@
+{
+ "baseline": {
+  "single": "Topic: t\nAudience: a\n\nWrite the complete post now, following the specification exactly. Cite sources inline as [S1] only if you name them; do not invent URLs.\nOutput ONLY the post in markdown, starting with a \"# \" title line. No preamble.",
+  "system": "You write technical posts for competitive programmers in one pass.\n\nPost specification:\n- Post type: Deep-dive tutorial\n- Length: 900–1500 words in total, INCLUDING code blocks; aim for about 1200. This is a hard limit: drafts outside it are rejected. That is roughly 150 words per section.\n- Code: REQUIRED. Include at least one fenced code block of complete ICPC-style C++17 (```cpp).\n- Sections: use exactly these `## ` headings, in this order: Intuition → Formal idea → Algorithm → Complexity → Implementation → Worked example → Common pitfalls → Practice problems\n- Citations: required: put [S#] source ids inline after factual claims.\n\nType guidance:\nWrite a deep-dive tutorial for competitive programmers.\nMove from intuition to a formal statement, then the algorithm, its complexity with a short justification, and a complete ICPC-style C++17 implementation (fast I/O, no unnecessary abstractions).\nThe worked example must trace the algorithm on a concrete small input.\nCommon pitfalls lists concrete bugs (off-by-one, overflow, reset between test cases).\nPractice problems name at least two real problems with their judge (Codeforces, CSES, AtCoder, ...).",
+  "token_matched": "Topic: t\nAudience: a\n\nWork in four stages, in this order, and output all of them:\n1. \"## PLAN\": outline the post section by section and list the facts, examples and code it needs.\n2. \"## DRAFT\": write a full first draft.\n3. \"## REVIEW\": critique the draft against the specification: accuracy, depth, clarity, structure, information density, word range, sections, code. List concrete fixes.\n4. A line containing exactly ===FINAL=== followed by the final, corrected post in markdown, starting with a \"# \" title line.\n\nEverything after ===FINAL=== is published as-is, so it must be the complete post and nothing else.\nYou have a budget of about  output tokens for all four stages; leave enough room for the final post."
+ },
+ "judge": {
+  "system": "You are an impartial expert grader comparing two anonymous technical tutorials written for competitive programmers. You do not know who or what wrote them. Article order is random and carries no meaning; judge each on its merits and ignore length unless it changes the value to the reader.\n\nGrade each article from 1 to 10 (integers) on:\n- accuracy: are the definitions, complexity bounds, proofs and code correct?\n- depth: does it explain why the method works and where it breaks, beyond restating the procedure?\n- clarity: could a motivated contestant follow it and reproduce the solution?\n- structure: is the material ordered so each part builds on the previous one?\n- density: how much useful, non-redundant content per paragraph?\n\nThen pick the article a strong contestant would rather learn from: \"1\", \"2\", or \"tie\" if neither is clearly better.\n\nReply with ONE JSON object:\n{\"article_1\": {\"accuracy\": 0, \"depth\": 0, \"clarity\": 0, \"structure\": 0, \"density\": 0}, \"article_2\": {\"accuracy\": 0, \"depth\": 0, \"clarity\": 0, \"structure\": 0, \"density\": 0}, \"winner\": \"1\" | \"2\" | \"tie\", \"reason\": \"one sentence\"}",
+  "user": "Topic: t\n\n<article_1>\nA\n</article_1>\n\n<article_2>\nB\n</article_2>"
+ },
+ "post_types": {
+  "blog": {
+   "audiences": [
+    "Software engineers",
+    "CS students"
+   ],
+   "blurb": "Narrative post for a general developer audience; code optional.",
+   "code": "optional",
+   "context": {
+    "label": "Angle & story",
+    "min_chars": 0,
+    "placeholder": "What's the story? A bug you hit, a contest you did, why this idea matters outside competitive programming…",
+    "required": false
+   },
+   "examples": [
+    "why Dijkstra fails with negative edges",
+    "binary lifting beyond LCA"
+   ],
+   "id": "blog",
+   "label": "Technical blog post",
+   "sections": [
+    "Hook",
+    "Background",
+    "The idea",
+    "An example",
+    "Takeaways"
+   ],
+   "tag": "800–1200 words",
+   "words": [
+    800,
+    1200
+   ]
+  },
+  "cheatsheet": {
+   "audiences": [
+    "ICPC contestants",
+    "Team notebook"
+   ],
+   "blurb": "Dense reference: when to use it, template code, variants, complexity table.",
+   "code": "required",
+   "context": {
+    "label": "What to include",
+    "min_chars": 0,
+    "placeholder": "Variants to cover, team-notebook constraints (e.g. must fit half a page), coding style…",
+    "required": false
+   },
+   "examples": [
+    "Fenwick tree",
+    "KMP prefix function",
+    "Kruskal + DSU"
+   ],
+   "id": "cheatsheet",
+   "label": "Cheat sheet",
+   "sections": [
+    "When to use",
+    "Core template",
+    "Variants",
+    "Complexity",
+    "Gotchas"
+   ],
+   "tag": "300–600 words · templates",
+   "words": [
+    300,
+    600
+   ]
+  },
+  "editorial": {
+   "audiences": [
+    "ICPC contestants",
+    "Contest participants who got stuck"
+   ],
+   "blurb": "Explains the solution to one specific problem: observation, approach, proof, code.",
+   "code": "required",
+   "context": {
+    "label": "Problem statement",
+    "min_chars": 20,
+    "placeholder": "Paste the problem statement and constraints. Optionally add the approach you have in mind or where you got stuck.",
+    "required": true
+   },
+   "examples": [
+    "Codeforces 52C — Circular RMQ",
+    "CSES — Planets Queries II"
+   ],
+   "id": "editorial",
+   "label": "Problem editorial",
+   "sections": [
+    "Problem summary",
+    "Key observation",
+    "Approach",
+    "Why it works",
+    "Complexity",
+    "Implementation"
+   ],
+   "tag": "600–1000 words · C++",
+   "words": [
+    600,
+    1000
+   ]
+  },
+  "linkedin": {
+   "audiences": [
+    "Recruiters and engineers",
+    "CS students"
+   ],
+   "blurb": "Short professional post with a hook, one insight and a takeaway.",
+   "code": "none",
+   "context": {
+    "label": "What happened / what to say",
+    "min_chars": 20,
+    "placeholder": "The event or achievement, what you learned, tone (humble, technical, celebratory), anything to mention or avoid…",
+    "required": true
+   },
+   "examples": [
+    "what ICPC regionals taught me about DP"
+   ],
+   "id": "linkedin",
+   "label": "LinkedIn post",
+   "sections": [],
+   "tag": "150–300 words · no code",
+   "words": [
+    150,
+    300
+   ]
+  },
+  "thread": {
+   "audiences": [
+    "Developers on X",
+    "Competitive programmers"
+   ],
+   "blurb": "A numbered thread; each post stands alone and stays under 280 characters.",
+   "code": "none",
+   "context": {
+    "label": "Angle",
+    "min_chars": 0,
+    "placeholder": "The single idea the thread should land, and anything you want linked at the end…",
+    "required": false
+   },
+   "examples": [
+    "convex hull trick in 7 posts",
+    "digit DP explained simply"
+   ],
+   "id": "thread",
+   "label": "X / Twitter thread",
+   "sections": [],
+   "tag": "5–10 posts · ≤280 chars",
+   "words": [
+    120,
+    450
+   ]
+  },
+  "tutorial": {
+   "audiences": [
+    "ICPC contestants",
+    "Beginners in competitive programming",
+    "Interview candidates"
+   ],
+   "blurb": "Intuition, algorithm, complexity, ICPC-style code, worked example, pitfalls.",
+   "code": "required",
+   "context": {
+    "label": "Angle & requirements",
+    "min_chars": 0,
+    "placeholder": "What should it emphasise? Prerequisites to assume, problems to include, things to avoid…\n\ne.g. Assume readers know basic segment trees. Focus on range-add + range-sum. Include one Codeforces problem.",
+    "required": false
+   },
+   "examples": [
+    "segment tree with lazy propagation",
+    "0-1 BFS",
+    "Mo's algorithm"
+   ],
+   "id": "tutorial",
+   "label": "Deep-dive tutorial",
+   "sections": [
+    "Intuition",
+    "Formal idea",
+    "Algorithm",
+    "Complexity",
+    "Implementation",
+    "Worked example",
+    "Common pitfalls",
+    "Practice problems"
+   ],
+   "tag": "900–1500 words · C++",
+   "words": [
+    900,
+    1500
+   ]
+  }
+ }
+}

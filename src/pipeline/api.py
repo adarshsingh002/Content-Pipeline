@@ -141,9 +141,11 @@ class RunManager:
         run_id = datetime.now().strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(3)
         rec = RunRecord(run_id=run_id, request=req, loop=asyncio.get_running_loop())
         self.runs[run_id] = rec
+        # config.yaml's max_revisions / token_budget are server-side ceilings on what a client may ask for
         state = PipelineState(run_id=run_id, post_type=req.post_type, topic=req.topic, context=req.context,
-                              audience=req.audience, max_revisions=req.max_revisions,
-                              token_budget=req.token_budget)
+                              audience=req.audience,
+                              max_revisions=min(req.max_revisions, self.config.max_revisions),
+                              token_budget=min(req.token_budget, self.config.token_budget))
         deps = self.make_deps(req, provider)
         rec.task = asyncio.create_task(self._run(rec, state, deps))
         return rec

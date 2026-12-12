@@ -68,7 +68,8 @@ def normalise_url(url: str | None) -> str | None:
     return f"{host}{p.path.rstrip('/')}".lower() + (f"?{p.query}" if p.query else "")
 
 
-def search_sources(queries: list[str], max_sources: int, backend: SearchBackend) -> list[Source]:
+def pick_results(queries: list[str], max_sources: int, backend: SearchBackend) -> list[RawResult]:
+    """Search every query, de-duplicate, and pick round-robin across queries up to `max_sources`."""
     per_query = max(2, -(-max_sources // max(1, len(queries))) + 1)
     buckets: list[list[RawResult]] = []
     for q in queries:
@@ -95,7 +96,11 @@ def search_sources(queries: list[str], max_sources: int, backend: SearchBackend)
             seen_titles.add(title_key)
             picked.append(r)
         depth += 1
+    return picked
 
+
+def search_sources(queries: list[str], max_sources: int, backend: SearchBackend) -> list[Source]:
+    picked = pick_results(queries, max_sources, backend)
     sources = []
     for i, r in enumerate(picked, start=1):
         snippet = _truncate(_clean(r.snippet) or _clean(r.title), SNIPPET_MAX)

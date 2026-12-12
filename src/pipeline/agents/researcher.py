@@ -1,6 +1,7 @@
-"""Researcher (SPEC §8): queries (LLM) → search → research notes (LLM).
+"""Researcher: plan + queries (LLM) → search (plain, or RAG when `rag.enabled`) → research notes (LLM).
 
-Sees: topic, audience, context, profile.research (§7).
+Sees: topic, audience, context, profile.research. The first LLM call also plans the angles to research
+(profiles with `research.angles`); what the notes must contain comes from `profile.research_requires`.
 """
 
 from __future__ import annotations
@@ -10,17 +11,18 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from pipeline.agents.base import BaseAgent, OutputCheckError, bullets, user_context_block
+from pipeline.agents.writer import render_sources
 from pipeline.events import ResearchEvent
 from pipeline.state import PipelineState, ResearchNotes
 from pipeline.telemetry import Telemetry
 from pipeline.tools.search import SearchBackend, default_backend, search_sources
 
 KEY_POINTS = (6, 15)
-TECHNICAL_TYPES = {"tutorial", "editorial", "cheatsheet"}   # need complexity, >= 2 examples, pitfalls
 
 
 class QueriesOut(BaseModel):
     queries: list[str] = Field(min_length=1)
+    angles: list[str] = []                       # planning output; optional so plain scripts still validate
 
 
 class NotesOut(BaseModel):
@@ -39,39 +41,61 @@ class Researcher(BaseAgent):
             return self.deps.search
         return default_backend(mock=getattr(self.llm, "provider", "") == "mock")
 
+    def find_sources(self, queries: list[str], angles: list[str], profile, state: PipelineState):
+        """Plain search, or RAG (scrape, chunk, retrieve) when config.rag.enabled. RAG falls back to plain search."""
+        max_sources = profile.research.max_sources
+        rag = self.config.rag
+        if not rag.enabled:
+            return search_sources(queries, max_sources, self.backend())
+        from pipeline.rag import RAGResearch, make_embedder
+
+        backend = self.backend()
+        mock = getattr(self.llm, "provider", "") == "mock"
+        embedder = self.deps.embedder if self.deps.embedder is not None else make_embedder(
+            rag.embedder, preferred=self.config.provider, mock=mock)
+        fetch = backend.fetch if mock or getattr(backend, "name", "") == "mock" else None
+        if fetch is None:
+            from pipeline.tools.search import fetch_page_text
+
+            def fetch(url: str) -> str | None:
+                return fetch_page_text(url, timeout=rag.timeout_s)
+
+        sections = [*profile.sections, *angles]
+        found = RAGResearch(backend, rag, embedder=embedder, fetch=fetch, extra=self.deps.retriever).sources(
+            queries, list(dict.fromkeys(sections)), max_sources, state.topic)
+        return found or search_sources(queries, max_sources, backend)
+
     def run(self, state: PipelineState, tel: Telemetry) -> tuple[dict[str, Any], str]:
         profile = self.profile(state)
         n_queries, max_sources = profile.research.n_queries, profile.research.max_sources
         common = dict(post_label=profile.label, post_blurb=profile.blurb, topic=state.topic,
-                      audience=state.audience, user_context=user_context_block(state.context))
+                      audience=state.audience, user_context=user_context_block(state.context),
+                      **profile.prompt_values(self.name))
 
         # 1. queries
         q = self.ask(tel, self.prompt("queries", n_queries=n_queries, **common), QueriesOut, step="queries")
         queries = list(dict.fromkeys(s.strip() for s in q.queries if s.strip()))[:n_queries]
+        angles = list(dict.fromkeys(a.strip() for a in q.angles if a.strip()))[:8]
 
-        # 2. search
-        sources = search_sources(queries, max_sources, self.backend())
+        # 2. search (plain, or retrieval-augmented)
+        sources = self.find_sources(queries, angles, profile, state)
 
         # 3. notes (snippets only; Source.content is for the Fact-Checker)
-        technical = profile.id in TECHNICAL_TYPES
-        requirements = ("- This post type REQUIRES: at least one complexity fact, at least 2 examples "
-                        "or practice problems, and at least one pitfall." if technical else "")
-        source_text = "\n".join(f"[{s.id}] {s.title}{f' — {s.url}' if s.url else ''}\n    {s.snippet}"
-                                for s in sources) or "(no sources were found; keep claims general and uncited)"
+        req = profile.research_requires
+        source_text = render_sources(sources, self.config.limits.snippet_chars) \
+            if sources else "(no sources were found; keep claims general and uncited)"
 
         def check(n: NotesOut) -> None:
             if len(n.key_points) < KEY_POINTS[0]:
                 raise OutputCheckError(f"key_points has {len(n.key_points)} items; need at least {KEY_POINTS[0]}")
-            if technical:
-                missing = [f for f, ok in (("complexity_facts", n.complexity_facts),
-                                           ("pitfalls", n.pitfalls)) if not ok]
-                if len(n.examples) < 2:
-                    missing.append("examples (need >= 2)")
-                if missing:
-                    raise OutputCheckError("missing required notes: " + ", ".join(missing))
+            missing = [f for f, needed, ok in (("complexity_facts", req.complexity_facts, n.complexity_facts),
+                                               ("pitfalls", req.pitfalls, n.pitfalls)) if needed and not ok]
+            if len(n.examples) < req.min_examples:
+                missing.append(f"examples (need >= {req.min_examples})")
+            if missing:
+                raise OutputCheckError("missing required notes: " + ", ".join(missing))
 
-        notes_out = self.ask(tel, self.prompt("notes", queries=bullets(queries), sources=source_text,
-                                              requirements=requirements, **common),
+        notes_out = self.ask(tel, self.prompt("notes", queries=bullets(queries), sources=source_text, **common),
                              NotesOut, step="notes", check=check)
 
         notes = ResearchNotes(queries=queries, key_points=notes_out.key_points[:KEY_POINTS[1]],

@@ -23,6 +23,7 @@ from pipeline import Config
 from pipeline.agents.base import AgentDeps, BaseAgent
 from pipeline.agents.editor import CRITERIA, Scores
 from pipeline.llm.client import DEFAULT_MODELS, LLM, enabled_providers, get_llm
+from pipeline.post_types import get_profile
 from pipeline.state import PipelineState
 from pipeline.telemetry import Telemetry
 
@@ -93,15 +94,18 @@ def pick_judge(generator: LLM, config: Config, *, mock: bool = False) -> JudgeSe
 
 
 class PairJudge:
-    def __init__(self, setup: JudgeSetup, config: Config, *, run_id: str = "judge", metrics_path=None) -> None:
+    def __init__(self, setup: JudgeSetup, config: Config, *, run_id: str = "judge", metrics_path=None,
+                 post_type: str = "tutorial") -> None:
         cfg = config.model_copy(update={"temperature": {**config.temperature, "judge": 0.0}})
         self.setup = setup
         self.agent = _Judge(AgentDeps(llm=setup.llm, config=cfg))
-        self.state = PipelineState(run_id=run_id, post_type="tutorial", topic="-", audience="-")
+        self.profile_values = get_profile(post_type).prompt_values("judge")
+        self.state = PipelineState(run_id=run_id, post_type=post_type, topic="-", audience="-")
         self.tel = Telemetry(self.state, config=cfg, metrics_path=metrics_path)
 
     def _ask(self, topic: str, first: str, second: str) -> JudgeOut:
-        msgs = self.agent.prompt("user", topic=topic, article_1=first.strip(), article_2=second.strip())
+        msgs = self.agent.prompt("user", topic=topic, article_1=first.strip(), article_2=second.strip(),
+                                 **self.profile_values)
         return self.agent.ask(self.tel, msgs, JudgeOut)
 
     def compare(self, topic: str, a_name: str, a_md: str, b_name: str, b_md: str) -> PairResult:

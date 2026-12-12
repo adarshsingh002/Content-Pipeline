@@ -71,6 +71,8 @@ class AgentDeps:
     metrics_path: Path | None = None        # None = no metrics.jsonl (graph passes runs/metrics.jsonl)
     search: Any = None                       # researcher: tools.search backend (None = auto)
     cxx: str | None = "auto"                 # fact-checker: "auto" = g++ on PATH, None = never compile
+    embedder: Any = None                     # researcher RAG: an rag.Embedder (None = from config.rag.embedder)
+    retriever: Any = None                    # researcher RAG: extra rag.Retriever, e.g. a persistent index
     sleep: Callable[[float], None] = time.sleep
 
 
@@ -196,6 +198,11 @@ class BaseAgent:
         return [{"role": "system", "content": system},
                 {"role": "user", "content": render(blocks[block], **values)}]
 
+    def _echo(self, text: str) -> str:
+        """A bad reply fed back for a retry, shortened: the error message says what to fix, not the whole text."""
+        limit = self.config.limits.retry_echo_chars
+        return text if len(text) <= limit else text[:limit] + " …(truncated)"
+
     def ask(
         self,
         tel: Telemetry,
@@ -228,7 +235,7 @@ class BaseAgent:
                     raise AgentError(self.name, f"invalid output after {i + 1} attempts: {err}",
                                      tel.state.calls) from e
                 convo = list(messages) + [
-                    {"role": "assistant", "content": text or "(rejected output)"},
+                    {"role": "assistant", "content": self._echo(text or "(rejected output)")},
                     {"role": "user", "content": RETRY_MESSAGE.format(error=err)},
                 ]
                 continue
@@ -243,7 +250,7 @@ class BaseAgent:
                     raise AgentError(self.name, f"invalid output after {i + 1} attempts: {err}",
                                      tel.state.calls) from e
                 convo = list(messages) + [
-                    {"role": "assistant", "content": text},
+                    {"role": "assistant", "content": self._echo(text)},
                     {"role": "user", "content": RETRY_MESSAGE.format(error=err)},
                 ]
         raise AssertionError("unreachable")  # pragma: no cover

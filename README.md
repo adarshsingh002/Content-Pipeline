@@ -17,6 +17,53 @@ cp .env.example .env               # add the keys for the providers you use
 pytest -q                          # offline; needs no API keys
 ```
 
+## Any topic: general post types and RAG research
+
+Besides the six competitive-programming types, four **general** post types write about anything:
+
+| id | use it for | words |
+|---|---|---|
+| `explainer` | a concept, event or process for a general reader | 800–1200 |
+| `biography` | a person or a term in office ("Narendra Modi's tenure as PM") | 900–1400 |
+| `news_brief` | a concise, neutral brief on a development | 300–500 |
+| `report` | a structured report with figures and limitations | 1200–2000 |
+
+They appear in the web UI's post-type list automatically (live mode reads `/api/post-types`) and work from the CLI and API
+like any other type:
+
+```bash
+pipeline run "Narendra Modi's tenure as PM" --type biography
+pipeline run "how mRNA vaccines work" -t explainer --mock       # offline
+```
+
+They never compile code, plan their research angles first (timeline, policies, key events, criticism and support,
+outcomes for a person), and apply neutrality rules: contested claims are attributed to sources, dates and figures are
+cited, several viewpoints are represented. Their fact-check thresholds are 0.85 to 0.90.
+
+### RAG research (optional)
+
+With `rag.enabled: true` in `config.yaml` the Researcher scrapes the live web (Tavily, or Wikipedia + DuckDuckGo), respects
+robots.txt, chunks the pages, indexes them in memory for that run, and retrieves the top passages per query and per section.
+The passages become the usual sources `S1…`, so the Writer, Editor and Fact-Checker are unchanged.
+
+```yaml
+rag:
+  enabled: true        # default false: the original search path
+  top_k: 4             # chunks per query and per section
+  chunk_size: 1200
+  chunk_overlap: 150
+  max_pages: 12        # pages scraped per run
+  embedder: auto       # auto | provider | bm25 | mock
+  max_chunks_per_url: 1       # one passage per page, so sources are distinct
+  prefer_authoritative: true  # when more pages are found than max_pages, keep wikis/.gov/.edu/NGOs/wires over blogs and social posts
+```
+
+`embedder: auto` uses OpenAI or Gemini embeddings if that key is in `.env` (Groq has no embeddings endpoint), and falls back to
+BM25 (no key, no extra dependency) otherwise. It is global config: the web UI has no per-run switch. See
+[docs/DESIGN.md](docs/DESIGN.md) for the design decisions and limits.
+
+Tip: Groq's free tier (about 7–8k input tokens per minute) is too small for the Writer's prompt. Use Gemini or OpenAI for real runs.
+
 ## Spec decisions
 
 Things SPEC.md leaves open, and how they were resolved.

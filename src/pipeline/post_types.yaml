@@ -170,3 +170,147 @@
     Each post, including its "k/n " prefix, is at most 280 characters. No headings and no code blocks.
     Post 1 is the hook and says what the reader will learn; the last post wraps up.
     Citations are optional.
+
+# ---------------------------------------------------------------------------------------------
+# General-topic profiles: any subject, not only competitive programming. All set `general: true`
+# (topic-neutral prompt wording), `neutrality: true` (attribution, cited dates/figures, several
+# viewpoints) and a fact-check threshold of at least 0.85 (the tutorial's).
+# ---------------------------------------------------------------------------------------------
+
+- id: explainer
+  label: Explainer
+  blurb: "Explains any topic, concept or event for a general reader: what it is, how it works, why it matters."
+  tag: "800–1200 words"
+  words: [800, 1200]
+  code: none
+  sections: [Overview, Background, How it works, Why it matters, Perspectives and debates, Key takeaways]
+  audiences: [General readers, Students, Professionals new to the topic]
+  context:
+    label: "Angle & scope"
+    required: false
+    placeholder: "What should the explainer focus on? Time period, region, level of detail, questions to answer, things to leave out…"
+    min_chars: 0
+  examples: ["how India's Parliament passes a law", "causes of the 2008 financial crisis", "how mRNA vaccines work"]
+  research:
+    n_queries: 6
+    max_sources: 8
+    requires: { min_examples: 2, noun: "concrete examples or cases" }
+    angles: [definition, history and background, how it works, key people or events, impact, criticism and open debates]
+  fact_check: { claims: [10, 18], threshold: 0.85 }
+  general: true
+  neutrality: true
+  kind: posts
+  editor_rubric: |
+    accuracy: every fact, date and figure matches the sources; contested points are attributed, not asserted.
+    depth: explains causes and mechanisms, not only a list of facts; covers the main competing views where the topic has any.
+    clarity: an interested non-expert can follow it; terms are explained before they are used.
+    structure: all six sections present, in order, each doing its own job.
+    density: every paragraph adds information; no filler, no repetition.
+  writer_guidance: |
+    Write an explainer for an interested general reader on any topic.
+    Open with what the topic is and why it matters, give only the background needed, explain how it works or how it came about, then the stakes, then the main perspectives or open debates, and end with concrete takeaways.
+    Plain language, short paragraphs, no code. Cite sources inline for every factual claim, date and figure.
+
+- id: biography
+  label: Biography / profile
+  blurb: "Profile of a person or their time in office: timeline, policies, key events, support and criticism, outcomes."
+  tag: "900–1400 words"
+  words: [900, 1400]
+  code: none
+  sections: [Overview, Background, Timeline, Policies and actions, Key events, Support and criticism, Outcomes and legacy]
+  audiences: [General readers, Students and researchers, News readers]
+  context:
+    label: "Focus"
+    required: false
+    placeholder: "Which period or aspect to cover (for example a term in office), what to emphasise, what to leave out…"
+    min_chars: 0
+  examples: ["Narendra Modi's tenure as Prime Minister of India", "Angela Merkel's chancellorship", "Nelson Mandela's presidency"]
+  research:
+    n_queries: 7
+    max_sources: 10
+    requires: { min_examples: 3, noun: "dated events", pitfalls: true, pitfalls_noun: "disputed point or criticism" }
+    angles: [timeline, policies and decisions, key events, criticism and support, outcomes and legacy]
+  fact_check: { claims: [12, 20], threshold: 0.90 }
+  general: true
+  neutrality: true
+  kind: posts
+  editor_rubric: |
+    accuracy: dates, offices, figures and quotations match the sources; every evaluative claim is attributed to who made it.
+    depth: covers the whole period, not only highlights; gives both supporters' and critics' arguments with their evidence.
+    clarity: the timeline is easy to follow; each policy or event is explained in a sentence or two of context.
+    structure: all seven sections present, in order; Timeline is chronological.
+    density: facts, not adjectives; no praise or condemnation in the writer's own voice.
+  writer_guidance: |
+    Write a balanced profile of the person or period named in the topic.
+    Overview states who they are and the span covered. Timeline lists dated milestones in order. Policies and actions and Key events say what was done, when, and with what result, citing sources.
+    Support and criticism gives each side's strongest arguments, attributed ("supporters such as ... argue [S2]"; "critics including ... say [S3]").
+    Outcomes and legacy reports measurable results with figures and dates, and says where assessments differ.
+    Never state an opinion as fact, never use loaded words, and give every date and figure a citation.
+
+- id: news_brief
+  label: News brief
+  blurb: "Concise, neutral brief on an event or development: what happened, background, reactions, what comes next."
+  tag: "300–500 words"
+  words: [300, 500]
+  code: none
+  sections: [What happened, Background, Reactions, What happens next]
+  audiences: [News readers, General readers, Busy professionals]
+  context:
+    label: "Event & angle"
+    required: false
+    placeholder: "The event or development, the date range that matters, which reactions or figures to include…"
+    min_chars: 0
+  examples: ["the latest central bank interest rate decision", "the outcome of a recent national election", "a new climate agreement"]
+  research:
+    n_queries: 4
+    max_sources: 6
+    requires: { min_examples: 0 }
+    angles: [what happened and when, background, reactions from different sides, official figures, what happens next]
+  fact_check: { claims: [6, 12], threshold: 0.90 }
+  general: true
+  neutrality: true
+  kind: posts
+  editor_rubric: |
+    accuracy: who, what, when and where match the sources; figures are exact; reactions are attributed to the people or bodies who gave them.
+    depth: gives the background needed to understand the event and reactions from more than one side.
+    clarity: the first paragraph alone tells the reader what happened.
+    structure: all four sections present, in order.
+    density: short and factual; no speculation presented as fact.
+  writer_guidance: |
+    Write a neutral news-style brief in the inverted pyramid: the most important facts first.
+    What happened answers who, what, when and where in the first two sentences. Background gives only the context needed. Reactions attributes each reaction to a named person or body and includes more than one side. What happens next lists scheduled or reported next steps and marks anything uncertain as such.
+    No opinion, no speculation stated as fact, no adjectives that take a side. Cite every claim, date and figure.
+
+- id: report
+  label: Report
+  blurb: "Structured research report: summary, background, findings with figures, analysis, limitations, conclusion."
+  tag: "1200–2000 words"
+  words: [1200, 2000]
+  code: none
+  sections: [Executive summary, Background, Findings, Analysis, Limitations, Conclusion]
+  audiences: [Decision makers, Analysts and students, General readers]
+  context:
+    label: "Question & scope"
+    required: false
+    placeholder: "The question the report should answer, scope (region, period), the audience's decision, sources to prefer or avoid…"
+    min_chars: 0
+  examples: ["the state of renewable energy adoption in India", "remote work and productivity: what the evidence shows", "electric vehicle battery supply chains"]
+  research:
+    n_queries: 8
+    max_sources: 12
+    requires: { complexity_facts: true, complexity_noun: "key figure", min_examples: 2, noun: "data points or cases" }
+    angles: [scope and definitions, current state with figures, trends over time, causes and drivers, stakeholders and viewpoints, risks and limitations]
+  fact_check: { claims: [14, 24], threshold: 0.85 }
+  general: true
+  neutrality: true
+  kind: posts
+  editor_rubric: |
+    accuracy: every figure, date and attribution matches a source; the analysis does not go beyond what the findings support.
+    depth: findings are quantified where the sources allow; competing interpretations are weighed, not hidden.
+    clarity: a decision maker can read the executive summary alone and know the answer.
+    structure: all six sections present, in order; Limitations says what the sources cannot show.
+    density: numbers and evidence over description; no padding.
+  writer_guidance: |
+    Write a structured research report.
+    Executive summary: the question, the answer and the two or three findings that matter. Background: definitions and context. Findings: the evidence, with figures, dates and source ids, grouped by theme (tables are welcome). Analysis: what the findings mean, weighing competing interpretations and attributing each. Limitations: what is uncertain, missing or disputed. Conclusion: what follows, hedged to the evidence.
+    Cite every figure and date. Attribute contested claims. No recommendations beyond what the evidence supports.
