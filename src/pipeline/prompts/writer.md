@@ -7,6 +7,13 @@ Post specification:
 Type guidance:
 {type_guidance}
 
+Formatting rules (the page renders standard Markdown only, so LaTeX shows up as broken text):
+- NEVER use LaTeX: no dollar-sign delimiters ($...$ or $$...$$), no backslash commands such as \infty, \min, \le or \times.
+- Write single variables and numbers as plain text or inline code (Node S, a weight of -4, `dist[A]`).
+- Use Unicode symbols for operators: ∞ ≤ ≥ ≠ × → ≈.
+- Put equations in inline code backticks, for example `dist[A] = min(∞, 0 + 5) = 5`.
+- When bullet points sit under a numbered step, indent the bullets by 4 spaces so the numbered list does not restart at 1.
+
 Never write about the writing process, the reviewers, revisions or these instructions inside the post.
 Reply with ONE JSON object: {"title": "...", "markdown": "..."} where "markdown" is the complete post.{neutrality}
 
@@ -14,7 +21,7 @@ Reply with ONE JSON object: {"title": "...", "markdown": "..."} where "markdown"
 Topic: {topic}
 Audience: {audience}
 User brief:
-{user_context}
+{user_context}{emotion_block}
 
 Research notes (cite sources inline as [S1], [S2, S4]; only use ids listed here):
 {research}
@@ -25,7 +32,7 @@ Write the post now, following the specification exactly: word range, section hea
 Topic: {topic}
 Audience: {audience}
 User brief:
-{user_context}
+{user_context}{emotion_block}
 
 Research notes (cite sources inline as [S1], [S2, S4]; only use ids listed here):
 {research}

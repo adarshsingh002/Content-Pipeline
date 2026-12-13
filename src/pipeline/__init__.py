@@ -42,6 +42,13 @@ class LimitsConfig(BaseModel):
     retry_echo_chars: int = Field(1500, ge=200)                 # bad reply echoed back on a parse retry
 
 
+class EmotionsConfig(BaseModel):
+    """Tone examples for the emotion control (docs/DESIGN.md). The control itself works without a dataset."""
+
+    dataset_path: str | None = None                    # a GoEmotions download: folder of train/dev/test .tsv, or one .tsv
+    examples: int = Field(4, ge=1, le=8)               # comments shown to the Writer
+
+
 class RagConfig(BaseModel):
     """Retrieval-augmented research (docs/DESIGN.md). Off by default: existing runs are unchanged."""
 
@@ -64,6 +71,7 @@ class Config(BaseModel):
     provider: Literal["groq", "gemini", "openai", "mock"] = "gemini"
     model: str = "gemini-2.5-flash"
     judge_model: str = "gpt-4o-mini"
+    fallback_model: str | None = None      # same provider; used after the main model fails every retry (503, 429, ...)
     max_revisions: int = Field(3, ge=0, le=3)
     max_steps: int | Literal["auto"] = "auto"
     token_budget: int = 80_000
@@ -81,6 +89,7 @@ class Config(BaseModel):
     api: APIConfig = APIConfig()
     rag: RagConfig = RagConfig()
     limits: LimitsConfig = LimitsConfig()
+    emotions: EmotionsConfig = EmotionsConfig()
 
     def step_cap(self, max_revisions: int | None = None) -> int:
         """Agent-step cap for a run (§6.5). `auto` = 2 * max_revisions + 6."""

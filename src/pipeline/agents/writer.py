@@ -17,6 +17,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from pipeline.markdown_clean import clean_markdown
+from pipeline.emotions import prompt_values as emotion_values
 from pipeline.agents.base import AgentError, BaseAgent, bullets, user_context_block
 from pipeline.events import DraftEvent
 from pipeline.post_types import PostTypeProfile
@@ -126,7 +128,7 @@ class Writer(BaseAgent):
                                    sources=sources)
 
         out = self.ask(tel, messages, WriterOut, round=revision_round, step=mode)
-        markdown = out.markdown.strip() + "\n"
+        markdown = clean_markdown(out.markdown.strip()) + "\n"     # LaTeX the model wrote anyway -> Markdown
         draft = Draft(version=len(state.drafts) + 1, mode=mode, title=out.title.strip(),
                       markdown=markdown, word_count=count_words(markdown))
         self.emit("draft", DraftEvent.from_draft(draft, revision_round))
@@ -139,4 +141,13 @@ class Writer(BaseAgent):
 
     def _brief(self, state: PipelineState) -> dict[str, str]:
         return dict(topic=state.topic, audience=state.audience, user_context=user_context_block(state.context),
-                    research=render_research(state.research, self.config.limits.snippet_chars))
+                    research=render_research(state.research, self.config.limits.snippet_chars),
+                    **self._emotion(state))
+
+    def _emotion(self, state: PipelineState) -> dict[str, str]:
+        """The emotion guidance (and tone examples, if a dataset is configured). Empty unless the type offers it."""
+        emotion = state.emotion if self.profile(state).emotions else None
+        examples = None
+        if emotion and self.deps.emotions is not None:
+            examples = self.deps.emotions.pick(emotion, f"{state.topic} {state.context[:300]}")
+        return emotion_values(self.name, emotion, examples)

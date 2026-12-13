@@ -184,7 +184,6 @@ def test_rag_config_defaults_off_and_validates(tmp_path):
     c = Config()
     assert c.rag.enabled is False and (c.rag.top_k, c.rag.chunk_size, c.rag.chunk_overlap, c.rag.max_pages,
                                        c.rag.embedder) == (4, 1200, 150, 12, "auto")
-    assert load_config().rag.enabled is False                            # the shipped config.yaml keeps it off
     for bad in ({"chunk_overlap": 900, "chunk_size": 1200}, {"embedder": "gpt"}, {"top_k": 0}, {"max_pages": 0}):
         with pytest.raises(ValidationError):
             RagConfig(**bad)

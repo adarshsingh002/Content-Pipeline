@@ -120,6 +120,7 @@ class PostTypeProfile(BaseModel):
     limits: dict[str, int] = {}               # e.g. {"max_chars_per_post": 280, "posts_min": 5, "posts_max": 10}
     # --- optional, topic-neutral extensions. Unset = the original competitive-programming behaviour,
     # --- so the six original profiles need no changes.
+    emotions: bool = False                    # offers the six-emotion control (see emotions.py)
     general: bool = False                     # True = domain-neutral wording in prompts (any topic)
     code_note: str | None = None              # what code the Writer must write when code == "required"
     neutrality: bool = False                  # people/politics/contested topics: attribution + viewpoints
@@ -214,7 +215,11 @@ class PostTypeProfile(BaseModel):
 
     def frontend_view(self) -> dict[str, Any]:
         """The subset served by `GET /api/post-types`, with the field names the UI uses."""
-        return self.model_dump(include=set(FRONTEND_FIELDS), mode="json")
+        view = self.model_dump(include=set(FRONTEND_FIELDS), mode="json")
+        if self.emotions:                                  # additive: only the types that offer it carry the key
+            from pipeline.emotions import EMOTIONS
+            view["emotions"] = list(EMOTIONS)
+        return view
 
 
 def load_post_types(path: str | Path | None = None) -> dict[str, PostTypeProfile]:

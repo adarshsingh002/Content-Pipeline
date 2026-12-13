@@ -142,3 +142,32 @@ fields and the frontend must not change, so there is no per-run switch.
 `tests/test_golden.py` compares, for each of the six original types, the full normalised event stream and every rendered
 prompt of a mock run, plus `/api/post-types` and the eval judge/baseline prompts, with snapshots recorded before any change
 (`tests/golden/`). Regenerate only for an intended change: `cd tests && python golden_support.py`.
+
+
+## Emotion control for LinkedIn posts
+
+An optional `emotion` (anger, fear, joy, love, sadness, surprise; fixed) for the `linkedin` post type only. It is a profile
+flag (`emotions: true` in `post_types.yaml`), so no other type is affected, and a request that sends it for another type is
+rejected with 422.
+
+- **Who sees it.** Only the Writer (initial and revision drafts) and the Editor. The Researcher and Fact-Checker never see it.
+  The Writer prompt gets an "emotional register" block after the user's brief; the Editor is asked to judge whether the post
+  carries the emotion in proportion. Both blocks live in `prompts/shared.md`. With no emotion they render as empty strings,
+  so prompts are byte-identical to before (golden tests).
+- **Dataset (optional).** `emotions.dataset_path` points at a GoEmotions download (folder with `train.tsv` ..., or one `.tsv`).
+  Both the raw release (`goemotions_1..3.csv`, one row per annotator) and the processed `train/dev/test.tsv` are read. The
+  labels are folded into the six (`emotions.py: FOLD`); approval, disapproval, confusion, curiosity, desire, disgust,
+  embarrassment and neutral are skipped, as are masked names, links, profanity, and comments under 40 or over 200 characters.
+  From the raw CSVs a comment counts for an emotion only if at least two annotators chose it and more chose it than any other
+  emotion or neutral (about 16,000 comments), and "very unclear" ones are dropped. Nothing is trained; the files are read once
+  (about 1.5 s) and cached.
+- **Picking examples.** `emotions.examples` (default 4) comments for the chosen emotion, taken from the 300 with the strongest
+  annotator agreement and chosen by a hash of the topic and brief: the same request gets the same examples, different posts get
+  different ones. Topic words are not matched (it mostly finds filler words like "went"). They appear in a `<tone_examples>` block marked as
+  feel-only: never copied, never used as facts, never cited. They are not `Source`s, so the Fact-Checker cannot treat them as
+  evidence. `<` and `>` are stripped from them.
+- **Limits.** The comments are Reddit, not LinkedIn, so they guide the feeling but not the format. Without a dataset the
+  emotion instruction still works. If the path is wrong the run continues without examples and a warning is logged. It adds
+  roughly 300 to 500 tokens to each Writer call and about 80 to each Editor call when an emotion is set.
+- **Interfaces.** `POST /api/runs` accepts an optional `emotion`; `GET /api/post-types` adds an `emotions` list to the
+  profiles that offer it (additive); the CLI has `--emotion/-e`; the UI shows an Emotion control when the selected type offers it.

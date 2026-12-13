@@ -1,5 +1,6 @@
 provider: gemini               # groq | gemini | openai | mock  (Groq free tier: 8k tokens/min is below single requests)
 model: gemini-2.5-flash
+fallback_model: gemini-2.5-flash-lite   # tried (same provider) when the main model fails all retries; remove to disable
 judge_model: gpt-4o-mini        # must be another model family than `model`
 max_revisions: 1                # ceiling per run (client asks are capped to this); each round = a Writer + an Editor call
 max_steps: auto                # = 2 * max_revisions + 6
@@ -16,7 +17,7 @@ api:
   max_concurrent_runs: 2
   cors_origins: []
 rag:                             # retrieval-augmented research (see docs/DESIGN.md)
-  enabled: false                 # false = the original search path, byte for byte
+  enabled: True                 # false = the original search path, byte for byte
   top_k: 4                       # chunks retrieved per query and per section
   chunk_size: 1200               # characters
   chunk_overlap: 150
@@ -30,3 +31,6 @@ limits:                          # how much text is sent to the LLM; smaller = f
   fact_check_source_chars: 2000  # per-source page text sent to the Fact-Checker (max 4000)
   fact_check_only_cited: true    # Fact-Checker sees only sources the draft cites
   retry_echo_chars: 1500         # bad JSON reply echoed back on a parse retry
+emotions:                        # tone examples for the linkedin emotion control (docs/DESIGN.md)
+  dataset_path: data             # GoEmotions: a folder with goemotions_*.csv or train.tsv ...; null = guidance only
+  examples: 4                    # comments shown to the Writer

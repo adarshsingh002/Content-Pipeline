@@ -116,6 +116,7 @@
 
 - id: linkedin
   label: LinkedIn post
+  emotions: true
   blurb: "Short professional post with a hook, one insight and a takeaway."
   tag: "150–300 words · no code"
   words: [150, 300]

@@ -40,6 +40,22 @@ They never compile code, plan their research angles first (timeline, policies, k
 outcomes for a person), and apply neutrality rules: contested claims are attributed to sources, dates and figures are
 cited, several viewpoints are represented. Their fact-check thresholds are 0.85 to 0.90.
 
+### Emotion for LinkedIn posts (optional)
+
+Pick one of six emotions (anger, fear, joy, love, sadness, surprise) in the UI (Audience & tone, LinkedIn only), with
+`pipeline run -t linkedin -e joy ...`, or with `"emotion": "joy"` in the API request. The Writer and Editor are told to carry it.
+
+To also show the Writer a few real comments in that emotion as a tone reference, download GoEmotions (Google, Apache-2.0
+as far as I know; check the license yourself) into `data/` and point the config at it. Nothing is trained, and `data/` is not committed:
+
+```yaml
+emotions:
+  dataset_path: data   # folder with goemotions_1.csv ... (raw release) or train.tsv (processed), or one file
+  examples: 4
+```
+
+See `docs/DESIGN.md` for how the labels are folded into six and what the Writer is and is not allowed to do with the examples.
+
 ### RAG research (optional)
 
 With `rag.enabled: true` in `config.yaml` the Researcher scrapes the live web (Tavily, or Wikipedia + DuckDuckGo), respects

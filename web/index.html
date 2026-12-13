@@ -513,6 +513,10 @@ table.data td.num{font-family:var(--mono);text-align:right}
           <input type="text" id="audienceCustom" maxlength="120" placeholder="Describe the audience" hidden style="margin-top:8px">
           <label class="f">Tone <em>(added to context)</em></label>
           <div class="tog" id="toneTog" role="radiogroup" aria-label="Tone"></div>
+          <div id="emotionBox" hidden>
+            <label class="f">Emotion <em>(optional)</em></label>
+            <div class="tog" id="emotionTog" role="radiogroup" aria-label="Emotion"></div>
+          </div>
           <div class="brief" id="brief"></div>
           <details>
             <summary>Pipeline settings</summary>
@@ -627,7 +631,8 @@ const DEFAULT_POST_TYPES = [
     sections:["Hook","Insight","Takeaway"],
     audiences:["Recruiters and engineers","CS students"],
     context:{label:"What happened / what to say", required:true, placeholder:"The event or achievement, what you learned, tone (humble, technical, celebratory), anything to mention or avoid…"},
-    examples:["what ICPC regionals taught me about DP"] },
+    examples:["what ICPC regionals taught me about DP"],
+    emotions:["anger","fear","joy","love","sadness","surprise"] },
   { id:"thread", label:"X / Twitter thread", tag:"5–10 posts · ≤280 chars",
     blurb:"A numbered thread; each post stands alone and stays under 280 characters.",
     words:[120,450], code:"none",
@@ -727,6 +732,14 @@ function renderTone(){
   const box=$("#toneTog"); box.innerHTML="";
   TONES.forEach(t=>box.appendChild(el("button",{type:"button",role:"radio","aria-checked":String(t===tone),class:t===tone?"on":"",onclick:()=>{tone=t;renderTone();}},esc(t))));
 }
+let emotion=null;
+function renderEmotion(){
+  const list=currentType().emotions||[], box=$("#emotionBox");
+  box.hidden=!list.length;
+  if(emotion && !list.includes(emotion)) emotion=null;
+  const tog=$("#emotionTog"); tog.innerHTML="";
+  [null,...list].forEach(e=>tog.appendChild(el("button",{type:"button",role:"radio","aria-checked":String(e===emotion),class:e===emotion?"on":"",onclick:()=>{emotion=e;renderEmotion();}},esc(e||"None"))));
+}
 function withTone(ctx){ return tone==="Auto" ? ctx : (ctx?ctx+"\n\n":"")+`Tone: ${tone.toLowerCase()}.`; }
 function selectType(id){
   UI.type=id; const t=currentType(); renderTypes();
@@ -734,7 +747,7 @@ function selectType(id){
   $("#ctxReq").textContent=t.context.required?"(required)":"(optional)";
   $("#context").placeholder=t.context.placeholder;
   $("#audience").innerHTML=t.audiences.map(a=>`<option>${esc(a)}</option>`).join("")+`<option value="__custom">Custom…</option>`;
-  $("#audienceCustom").hidden=true; renderAudience(); renderTone();
+  $("#audienceCustom").hidden=true; renderAudience(); renderTone(); renderEmotion();
   $("#examples").innerHTML=""; t.examples.forEach(x=>$("#examples").appendChild(el("button",{type:"button",class:"chip",onclick:()=>{$("#topic").value=x; validate();}},esc(x))));
   $("#brief").innerHTML=`<b>${esc(t.label)}</b> · target ${t.words[0]}–${t.words[1]} words · code ${t.code} · sections: ${t.sections.map(esc).join(" → ")}`;
   validate();
@@ -955,6 +968,7 @@ $("#composeForm").addEventListener("submit", async e=>{
   const err=validate(); $("#formErr").textContent=err; if(err) return;
   const payload={ post_type:UI.type, topic:$("#topic").value.trim(), context:withTone($("#context").value.trim()), audience:audienceValue(),
     provider:$("#provider").value, max_revisions:+$("#maxRev").value, token_budget:+$("#budget").value };
+  if(emotion && (currentType().emotions||[]).includes(emotion)) payload.emotion=emotion;
   tab="drafts"; selectedDraft=null; showDiff=false;
   RUN=newRun({...payload, demo:UI.mode==="demo"});
   renderRun();

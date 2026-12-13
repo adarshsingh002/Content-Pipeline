@@ -181,9 +181,10 @@ def test_api_post_types_same_shape_and_old_types_unchanged(tmp_path):
     with TestClient(create_app(mock=True, runs_dir=tmp_path, config=Config())) as c:
         got = c.get("/api/post-types").json()
     assert [p["id"] for p in got][:6] == OLD_TYPES and [p["id"] for p in got][6:] == NEW_TYPES
-    assert all(tuple(p) == tuple(got[0]) and set(p) == set(FRONTEND_FIELDS) for p in got)
+    assert all(set(p) - {"emotions"} == set(FRONTEND_FIELDS) for p in got)
+    assert [p["id"] for p in got if "emotions" in p] == ["linkedin"]       # additive, and only where offered
     want = json.loads((GOLDEN / "static.json").read_text())["post_types"]
-    assert {p["id"]: p for p in got if p["id"] in OLD_TYPES} == want
+    assert {p["id"]: {k: v for k, v in p.items() if k != "emotions"} for p in got if p["id"] in OLD_TYPES} == want
 
 
 @pytest.mark.parametrize("pid", NEW_TYPES)

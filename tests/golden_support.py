@@ -45,6 +45,11 @@ def snapshot(post_type: str) -> dict:
     return {"status": final.status, "events": events, "prompts": prompts}
 
 
+def without_emotions(view: dict) -> dict:
+    """The one additive key (linkedin only), so the snapshot still proves every original field is unchanged."""
+    return {k: v for k, v in view.items() if k != "emotions"}
+
+
 def static_snapshot() -> dict:
     """Things that do not need a run: frontend profile views and the eval judge/baseline prompts."""
     from pipeline.baseline import render_spec
@@ -55,7 +60,7 @@ def static_snapshot() -> dict:
     values = dict(spec=render_spec(tut), type_guidance=tut.writer_guidance.strip(), topic="t",
                   audience="a", budget="", **tut.prompt_values("baseline"))
     return {
-        "post_types": {i: get_profile(i).frontend_view() for i in OLD_TYPES},
+        "post_types": {i: without_emotions(get_profile(i).frontend_view()) for i in OLD_TYPES},
         "judge": {"system": render(judge["system"], **tut.prompt_values("judge")),
                   "user": render(judge["user"], topic="t", article_1="A", article_2="B")},
         "baseline": {k: render(base[k], **values) for k in ("system", "single", "token_matched")},

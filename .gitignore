@@ -9,3 +9,6 @@ build/
 dist/
 eval/mock/
 eval/runs/
+
+# local datasets (GoEmotions)
+data/

@@ -48,6 +48,8 @@ def run(
     context: str = typer.Option("", "--context", "-c", help="Free-text brief: angle, problem statement, ..."),
     audience: Optional[str] = typer.Option(None, "--audience", "-a", help="Defaults to the type's first audience."),
     provider: Optional[str] = typer.Option(None, "--provider", "-p", help="groq | gemini | openai (default: config)."),
+    emotion: Optional[str] = typer.Option(None, "--emotion", "-e",
+                                          help="anger | fear | joy | love | sadness | surprise (linkedin only)."),
     mock: bool = typer.Option(False, "--mock", help="Offline: MockLLM + mock search."),
     max_revisions: Optional[int] = typer.Option(None, "--max-revisions", min=0, max=3),
     token_budget: Optional[int] = typer.Option(None, "--token-budget", min=10_000, max=200_000),
@@ -66,6 +68,13 @@ def run(
     if profile.context.required and len(context.strip()) < profile.context.min_chars:
         fail(f"--context is required for {type_} ({profile.context.label}, at least "
              f"{profile.context.min_chars} characters)")
+    if emotion is not None:
+        from pipeline.emotions import EMOTIONS
+
+        if emotion not in EMOTIONS:
+            fail(f"--emotion must be one of: {', '.join(EMOTIONS)}")
+        if not profile.emotions:
+            fail(f"{type_} does not support --emotion")
     if not 3 <= len(topic) <= 200:
         fail("topic must be 3–200 characters")
     if len(context) > 4000:
@@ -85,11 +94,13 @@ def run(
 
     state = PipelineState(
         run_id=new_run_id(), post_type=type_, topic=topic, context=context,
-        audience=audience or profile.default_audience,
+        audience=audience or profile.default_audience, emotion=emotion,
         max_revisions=cfg.max_revisions if max_revisions is None else max_revisions,
         token_budget=cfg.token_budget if token_budget is None else token_budget,
     )
-    deps = AgentDeps(llm=llm, config=cfg, search=search)
+    from pipeline.emotions import EmotionExamples
+
+    deps = AgentDeps(llm=llm, config=cfg, search=search, emotions=EmotionExamples.from_config(cfg.emotions))
     typer.echo(f"run {state.run_id} · {profile.label} · provider {llm.provider} ({llm.model}) · "
                f"step cap {max_steps(state, deps)} · budget {state.token_budget:,} tokens\n")
 

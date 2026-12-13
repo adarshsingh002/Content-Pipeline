@@ -7,7 +7,8 @@ priced and recorded three ways:
   3. emitted as a `call` event.
 
 Transport errors (`LLMTransportError`) are retried `transport_retries` times with
-exponential backoff (1 s, 2 s). JSON-parse retries are the agent's job (step 4). It calls
+exponential backoff (1 s, 2 s; never more than 5 s). When the primary model keeps failing
+and `config.fallback_model` is set, the same retries are then made on that model. JSON-parse retries are the agent's job (step 4). It calls
 `chat()` again with `attempt=previous.call.attempt + 1` so numbering continues.
 
 Token counts come from the provider. When it reports none, they are estimated with
@@ -34,7 +35,7 @@ from pipeline.state import AgentCall, PipelineState
 
 DEFAULT_METRICS_PATH = Path("runs") / "metrics.jsonl"
 TRANSPORT_RETRIES = 2                               # §6.6: backoff 1 s, 2 s
-MAX_RETRY_AFTER_S = 60.0                            # cap on a provider's Retry-After
+MAX_RETRY_AFTER_S = 5.0                             # no wait between attempts is ever longer than this
 
 
 @dataclass
@@ -132,34 +133,44 @@ class Telemetry:
         if temperature is None:
             temperature = self.config.temperature.get(agent, 0.7)
 
-        for retry in range(transport_retries + 1):
-            start = self._clock()
-            try:
-                extra = {"max_tokens": max_tokens} if max_tokens else {}
-                text, usage = llm.chat(messages, model=model, temperature=temperature,
-                                       json_mode=json_mode, agent=agent, step=step, **extra)
-            except LLMTransportError as e:
-                latency = (self._clock() - start) * 1000
-                self._record(agent, round, step, model, attempt, latency, None, error=str(e))
-                attempt += 1
-                if retry == transport_retries:
+        models = [model]
+        fb = self.config.fallback_model
+        # Only for the configured provider's default model: an explicit model or another provider is left alone.
+        if (fb and fb != model and model == self.config.model
+                and getattr(llm, "provider", self.config.provider) == self.config.provider):
+            models.append(fb)
+
+        for mi, model in enumerate(models):
+            for retry in range(transport_retries + 1):
+                start = self._clock()
+                try:
+                    extra = {"max_tokens": max_tokens} if max_tokens else {}
+                    text, usage = llm.chat(messages, model=model, temperature=temperature,
+                                           json_mode=json_mode, agent=agent, step=step, **extra)
+                except LLMTransportError as e:
+                    latency = (self._clock() - start) * 1000
+                    self._record(agent, round, step, model, attempt, latency, None, error=str(e))
+                    attempt += 1
+                    if retry == transport_retries:
+                        if mi == len(models) - 1:
+                            raise
+                        break                                 # primary exhausted: switch to the fallback, no wait
+                    wait = 2.0 ** retry                       # 1 s, 2 s, ...
+                    if e.retry_after:                         # 429: the provider says how long
+                        wait = max(wait, e.retry_after)
+                    self._sleep(min(wait, MAX_RETRY_AFTER_S))
+                    continue
+                except Exception as e:  # non-retryable: record the attempt, then let the agent decide
+                    latency = (self._clock() - start) * 1000
+                    self._record(agent, round, step, model, attempt, latency, None, error=f"{type(e).__name__}: {e}")
                     raise
-                wait = 2.0 ** retry                           # 1 s, 2 s, 4 s, ...
-                if e.retry_after:                             # 429: the provider says how long
-                    wait = max(wait, min(e.retry_after, MAX_RETRY_AFTER_S))
-                self._sleep(wait)
-                continue
-            except Exception as e:  # non-retryable: record the attempt, then let the agent decide
                 latency = (self._clock() - start) * 1000
-                self._record(agent, round, step, model, attempt, latency, None, error=f"{type(e).__name__}: {e}")
-                raise
-            latency = (self._clock() - start) * 1000
-            if usage is None:
-                prompt = "\n".join(m.get("content", "") for m in messages)
-                usage = Usage(prompt_tokens=estimate_tokens(prompt),
-                              completion_tokens=estimate_tokens(text), estimated=True)
-            call = self._record(agent, round, step, model, attempt, latency, usage)
-            return TrackedResponse(text=text, usage=usage, call=call)
+                if usage is None:
+                    prompt = "\n".join(m.get("content", "") for m in messages)
+                    usage = Usage(prompt_tokens=estimate_tokens(prompt),
+                                  completion_tokens=estimate_tokens(text), estimated=True)
+                call = self._record(agent, round, step, model, attempt, latency, usage)
+                return TrackedResponse(text=text, usage=usage, call=call)
         raise AssertionError("unreachable")  # pragma: no cover
 
     # ------------------------------------------------------------------ internals

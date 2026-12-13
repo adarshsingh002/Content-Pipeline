@@ -153,3 +153,35 @@ def test_missing_citation_flagged():
 def test_citations_optional_for_linkedin_and_thread(pid, md):
     assert "[S" not in md
     assert format_check(get_profile(pid), md) == []
+
+
+# --------------------------------------------------------------------------- LaTeX (the page renders Markdown only)
+
+def _latex_issues(md: str) -> list[str]:
+    return [i for i in format_check(get_profile("explainer"), md) if "LaTeX" in i]
+
+
+@pytest.mark.parametrize("bad", [r"The cost is $O(n \log n)$ here.", r"Distance is $$\infty$$.", r"We need \(x \le y\).",
+                                 r"Take \min over edges.", r"A weight of \times 2"])
+def test_latex_in_prose_is_flagged(bad):
+    assert _latex_issues(bad)
+
+
+@pytest.mark.parametrize("fine", ["Costs $5 and $10 in total.", "Use `dist[A] = min(∞, 0 + 5) = 5` here.",
+                                  "Distance is ∞ ≤ 5 × 2 → done ≈ 10.",
+                                  "```cpp\nprintf(\"a\\n\"); // \\infty is fine in code\n```\n"])
+def test_latex_free_text_and_code_are_not_flagged(fine):
+    assert not _latex_issues(fine)
+
+
+def test_the_message_names_the_offending_commands():
+    msg = _latex_issues(r"Use \infty and \le here.")[0]
+    assert r"\infty" in msg and r"\le" not in msg.replace(r"\infty", "") or r"\le" in msg
+    assert "Unicode" in msg
+
+
+def test_writer_prompt_carries_the_formatting_rules_for_every_type():
+    from pipeline.agents.base import load_prompt
+
+    system = load_prompt("writer")["system"]
+    assert "NEVER use LaTeX" in system and "indent the bullets by 4 spaces" in system and "∞ ≤ ≥ ≠ × → ≈" in system

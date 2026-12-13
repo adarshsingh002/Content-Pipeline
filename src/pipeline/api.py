@@ -34,6 +34,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from pipeline import REPO_ROOT, Config, load_config
 from pipeline.agents.base import AgentDeps
+from pipeline.emotions import Emotion, EmotionExamples
 from pipeline.events import Emitter, Event, read_jsonl
 from pipeline.graph import CancelToken, run_pipeline
 from pipeline.llm.client import LLM, enabled_providers, get_llm, resolve_provider
@@ -55,6 +56,7 @@ class RunRequest(BaseModel):
     topic: constr(min_length=3, max_length=200)
     context: constr(max_length=4000) = ""
     audience: constr(min_length=2, max_length=120)
+    emotion: Emotion | None = None                      # only for post types that offer it (linkedin)
     provider: str | None = None                         # must be an enabled provider; never accept API keys
     max_revisions: conint(ge=0, le=3) = 3
     token_budget: conint(ge=10_000, le=200_000) = 80_000
@@ -135,7 +137,8 @@ class RunManager:
         else:
             llm = get_llm(provider, config=self.config)
         search = MockSearch() if getattr(llm, "provider", "") == "mock" else None
-        return AgentDeps(llm=llm, config=self.config, search=search, cxx=self.cxx)
+        return AgentDeps(llm=llm, config=self.config, search=search, cxx=self.cxx,
+                         emotions=EmotionExamples.from_config(self.config.emotions))
 
     async def start(self, req: RunRequest, provider: str) -> RunRecord:
         run_id = datetime.now().strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(3)
@@ -143,7 +146,7 @@ class RunManager:
         self.runs[run_id] = rec
         # config.yaml's max_revisions / token_budget are server-side ceilings on what a client may ask for
         state = PipelineState(run_id=run_id, post_type=req.post_type, topic=req.topic, context=req.context,
-                              audience=req.audience,
+                              audience=req.audience, emotion=req.emotion,
                               max_revisions=min(req.max_revisions, self.config.max_revisions),
                               token_budget=min(req.token_budget, self.config.token_budget))
         deps = self.make_deps(req, provider)
@@ -225,6 +228,8 @@ def create_app(*, mock: bool = False, config: Config | None = None, runs_dir: st
         if profile.context.required and len(req.context.strip()) < profile.context.min_chars:
             raise HTTPException(422, f"{profile.label} requires context ({profile.context.label}), "
                                      f"at least {profile.context.min_chars} characters")
+        if req.emotion and not profile.emotions:
+            raise HTTPException(422, f"{profile.label} does not support an emotion")
         provider = manager.check_provider(req.provider)
         if manager.running() >= cfg.api.max_concurrent_runs:
             raise HTTPException(429, f"{cfg.api.max_concurrent_runs} runs already in progress; try again later")

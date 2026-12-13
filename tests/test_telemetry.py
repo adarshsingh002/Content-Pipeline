@@ -212,4 +212,38 @@ def test_retry_after_is_honoured_and_capped(tmp_path):
     llm = MockLLM(script={"writer": [LLMTransportError("429", retry_after=17), LLMTransportError("429", retry_after=600),
                                      {"ok": 1}]})
     tel.chat(llm, MSGS, agent="writer")
-    assert sleeps == [17.0, 60.0] and [c.attempt for c in s.calls] == [1, 2, 3]
+    assert sleeps == [5.0, 5.0] and [c.attempt for c in s.calls] == [1, 2, 3]
+
+
+def _fb_tel(tmp_path, sleeps):
+    cfg = Config(model="m-main", fallback_model="m-lite", provider="mock")
+    s = state()
+    return s, Telemetry(s, config=cfg, metrics_path=None, sleep=sleeps.append, clock=FakeClock())
+
+
+def test_fallback_model_used_after_primary_exhausts_retries(tmp_path):
+    sleeps = []
+    s, tel = _fb_tel(tmp_path, sleeps)
+    llm = MockLLM(script={"writer": [LLMTransportError("503")] * 3 + [{"ok": 1}]})
+    llm.model = "m-main"
+    r = tel.chat(llm, MSGS, agent="writer")
+    assert [c.model for c in s.calls] == ["m-main"] * 3 + ["m-lite"]
+    assert r.call.model == "m-lite" and [c.attempt for c in s.calls] == [1, 2, 3, 4]
+    assert sleeps == [1.0, 2.0] and max(sleeps) <= 5.0       # no wait on the switch itself
+
+
+def test_fallback_also_failing_raises(tmp_path):
+    s, tel = _fb_tel(tmp_path, [])
+    llm = MockLLM(script={"writer": [LLMTransportError("503")] * 6})
+    llm.model = "m-main"
+    with pytest.raises(LLMTransportError):
+        tel.chat(llm, MSGS, agent="writer")
+    assert [c.model for c in s.calls] == ["m-main"] * 3 + ["m-lite"] * 3
+
+
+def test_explicit_model_gets_no_fallback(tmp_path):
+    s, tel = _fb_tel(tmp_path, [])
+    llm = MockLLM(script={"writer": [LLMTransportError("503")] * 3})
+    with pytest.raises(LLMTransportError):
+        tel.chat(llm, MSGS, agent="writer", model="other")
+    assert {c.model for c in s.calls} == {"other"}

@@ -19,6 +19,8 @@ _FENCED_BLOCK_RE = re.compile(r"^\s*(```|~~~)[^\n]*\n.*?^\s*\1[^\n]*$", re.M | r
 _H2_RE = re.compile(r"^##[ \t]+(.+?)[ \t#]*$", re.M)           # exactly two hashes
 _CITE_RE = re.compile(r"\[S\d+")
 _POST_NUM_RE = re.compile(r"^(\d+)/(\d+)\s")
+_INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
+_LATEX_RE = re.compile(r"\$\$|\\\(|\\\)|\\\[|\\\]|\\[A-Za-z]{2,}")      # $$, \( \) \[ \], \infty \min \times ...
 
 
 def _strip_code(md: str) -> str:
@@ -68,6 +70,13 @@ def format_check(profile: PostTypeProfile, draft: Draft | str) -> list[str]:
     # 5. at least one [S#] citation
     if profile.id not in CITATION_OPTIONAL and not _CITE_RE.search(md):
         issues.append("No [S#] citations anywhere; cite sources inline on factual claims.")
+
+    # 6. no LaTeX: the page renders Markdown only (code blocks and inline code may contain backslashes)
+    prose = _INLINE_CODE_RE.sub("", _strip_code(md))
+    found = list(dict.fromkeys(m.group(0) for m in _LATEX_RE.finditer(prose)))
+    if found:
+        issues.append("Contains LaTeX (" + ", ".join(found[:4]) + "); the page renders Markdown only. Use Unicode symbols "
+                      "(∞ ≤ ≥ ≠ × → ≈) and put equations in `inline code`.")
 
     return issues
 

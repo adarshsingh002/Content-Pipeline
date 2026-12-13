@@ -80,3 +80,35 @@ a strong contestant would rather learn from
 
 @@ general_judge_pick
 an informed general reader would rather learn from
+
+
+@@ emotion_writer
+Emotional register: {emotion}, meaning {description}.
+Let the post carry this feeling through word choice, rhythm and what you choose to emphasise. Show it through the specifics of what happened instead of announcing it (no "I'm thrilled to share" openers, no stacking emotion words). Keep it believable and in proportion to the facts in the brief and research; never invent events, numbers or claims to justify the feeling.{examples}
+
+@@ emotion_examples
+Tone reference: real comments written in this emotion. They show only how the feeling sounds. Never copy, quote or paraphrase them, never use their content as facts, and never cite them.
+<tone_examples>
+{lines}
+</tone_examples>
+
+@@ emotion_editor
+Intended emotion: {emotion} ({description}). Also judge whether the post carries it convincingly and in proportion: not flat, not exaggerated, not manipulative, and not stated by label instead of shown. If it misses, list that as an issue and let it lower clarity or depth.
+
+@@ emotion_anger
+frustration or indignation at something unfair or broken, controlled and specific rather than a rant
+
+@@ emotion_fear
+worry or unease about a risk or an unknown, honest about the stakes without alarmism
+
+@@ emotion_joy
+warm, energised pleasure or pride in something that went well, concrete rather than boastful
+
+@@ emotion_love
+affection, admiration or gratitude toward people, work or ideas, sincere and specific
+
+@@ emotion_sadness
+loss, disappointment or regret, quiet and honest, without melodrama
+
+@@ emotion_surprise
+the jolt of the unexpected or a sudden realisation, curious and a little wide-eyed

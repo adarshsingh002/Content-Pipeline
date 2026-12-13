@@ -20,6 +20,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from pipeline.agents.base import AgentError, BaseAgent, OutputCheckError, bullets, user_context_block
+from pipeline.emotions import prompt_values as emotion_values
 from pipeline.events import ReviewEvent
 from pipeline.format_check import format_check
 from pipeline.post_types import PostTypeProfile
@@ -79,7 +80,8 @@ class Editor(BaseAgent):
             max_issues=MAX_ISSUES, topic=state.topic, audience=state.audience,
             user_context=user_context_block(state.context),
             key_points=bullets(state.research.key_points if state.research else []),
-            previous=previous, draft=draft.markdown, **profile.prompt_values(self.name))
+            previous=previous, draft=draft.markdown, **profile.prompt_values(self.name),
+            **emotion_values(self.name, state.emotion if profile.emotions else None))
 
         def check(o: EditorOut) -> None:
             if rnd >= 2 and o.resolved_previous is None:

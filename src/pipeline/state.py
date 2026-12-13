@@ -87,6 +87,7 @@ class PipelineState(BaseModel):
     topic: str
     context: str = ""             # user-supplied brief, <= 4000 chars
     audience: str
+    emotion: Literal["anger", "fear", "joy", "love", "sadness", "surprise"] | None = None   # social post types only
     max_revisions: int = 3
     token_budget: int = 80_000
     research: ResearchNotes | None = None
