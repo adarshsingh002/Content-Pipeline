@@ -881,6 +881,22 @@ function bindExport(R, md){
   $("#copyBtn").onclick=async e=>{ try{ await navigator.clipboard.writeText(md); e.target.textContent="Copied"; }catch(_){ e.target.textContent="Copy blocked by browser"; } setTimeout(()=>e.target.textContent="Copy markdown",1500); };
   $("#dlBtn").onclick=()=>{ const a=el("a",{href:URL.createObjectURL(new Blob([md],{type:"text/markdown"})),download:(R.meta.topic.replace(/[^\w]+/g,"-").toLowerCase().slice(0,60)||"article")+".md"}); document.body.appendChild(a); a.click(); a.remove(); };
 }
+function articleAnalytics(md){
+  const text=(md||"").trim();
+  if(!text) return {words:0,readMin:0,headings:0,paragraphs:0,sentences:0,avgSentenceLen:"0.0"};
+  const w=words(text);
+  const readMin=w?Math.max(1,Math.ceil(w/200)):0;
+  const noCode=text.replace(/```[\s\S]*?```/g,"");
+  const headings=(noCode.match(/^#{1,6}\s+\S/gm)||[]).length;
+  const paragraphs=noCode.split(/\n\s*\n/).filter(b=>{
+    const lines=b.split("\n").map(l=>l.trim()).filter(Boolean);
+    return lines.length>0 && !lines.every(l=>/^#{1,6}\s/.test(l));
+  }).length;
+  const prose=noCode.replace(/^#{1,6}\s+.*$/gm,"").trim();
+  const sentences=prose?(prose.split(/[.!?]+(?:\s+|$)/).filter(s=>s.trim().length>0).length):0;
+  const avgSentenceLen=sentences?(w/sentences).toFixed(1):"0.0";
+  return {words:w,readMin,headings,paragraphs,sentences,avgSentenceLen};
+}
 function renderPanel(){
   const R=RUN, P=$("#panel");
   const demoNote = R.meta.demo ? `<div class="banner" style="margin-bottom:14px">Demo mode: agents are simulated in the browser and the text is placeholder content. Switch to <b>Live API</b> to run the real pipeline.</div>` : "";
@@ -891,8 +907,10 @@ function renderPanel(){
       return;
     }
     const pt=R.meta.post_type;
+    const a=articleAnalytics(R.article);
+    const analyticsHtml=`<div class="review" style="padding:10px 16px;margin-bottom:14px"><span class="lbl" style="margin-right:8px">Content Analytics</span><span class="pill">${fmtInt(a.words)} words</span><span class="pill">${a.readMin} min read</span><span class="pill">${a.headings} headings</span><span class="pill">${a.paragraphs} paragraphs</span><span class="pill">${a.sentences} sentences</span><span class="pill">${a.avgSentenceLen} words/sentence</span></div>`;
     P.innerHTML = demoNote + `<div class="toolbar"><button class="btn" type="button" id="copyBtn">Copy markdown</button><button class="btn" type="button" id="dlBtn">Download .md</button>
-      <span class="muted">published draft v${R.best_version} · ${fmtInt(words(R.article))} words</span></div><div class="article">${renderMd(R.article, pt)}</div>`;
+      <span class="muted">published draft v${R.best_version} · ${fmtInt(words(R.article))} words</span></div>` + analyticsHtml + `<div class="article">${renderMd(R.article, pt)}</div>`;
     bindExport(R, R.article);
     return;
   }
@@ -943,7 +961,14 @@ function renderPanel(){
   }
   if(tab==="factcheck"){
     if(!R.factChecks.length){ P.innerHTML=`<p class="muted">Fact-check hasn't run yet.</p>`; return; }
-    P.innerHTML=R.factChecks.map((f,k)=>{
+    const latest=R.factChecks.at(-1), lc=latest.checks||[], lTotal=lc.length;
+    const lSup=lc.filter(c=>c.status==="supported").length;
+    const lUnsup=lc.filter(c=>c.status==="unsupported").length;
+    const lContra=lc.filter(c=>c.status==="contradicted").length;
+    const lCov=lc.filter(c=>c.status==="supported"&&Array.isArray(c.source_ids)&&c.source_ids.length>0).length;
+    const covPct=lTotal?`${Math.round((lCov/lTotal)*100)}%`:"N/A";
+    const covHtml=`<div class="review" style="padding:10px 16px;margin-bottom:14px"><span class="lbl" style="margin-right:8px">Citation Coverage</span><span class="pill ok" style="font-weight:600">${covPct}</span><span class="pill">${lTotal} claims</span><span class="pill ok">${lSup} supported</span><span class="pill warn">${lUnsup} unsupported</span><span class="pill bad">${lContra} contradicted</span></div>`;
+    P.innerHTML=covHtml+R.factChecks.map((f,k)=>{
       const sup=f.checks.filter(c=>c.status==="supported").length;
       const unsup=f.checks.filter(c=>c.status==="unsupported").length;
       const contra=f.checks.filter(c=>c.status==="contradicted").length;
