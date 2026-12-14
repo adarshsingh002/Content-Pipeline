@@ -811,19 +811,25 @@ function handle(type, d){
       R.log.push({node:d.node, msg: d.node==="writer" ? `start (${d.mode||"initial"})` : "start"});
       break;
     case "node_finished": R.lastNode=d.node; R.activeNode=null; R.log.push({node:d.node,msg:d.summary||"done"}); break;
-    case "research": R.research=d; R.researchStage="Research completed"; break;
+    case "research": R.research=d; R.researchStage="Research completed"; R.researchLog.forEach(e=>{ if(e.status==="running"||e.status==="fetching") e.status="completed"; }); R.researchLog.push({key:"done",text:"Research completed",status:"completed",detail:`${(d.sources||[]).length} sources, ${(d.key_points||[]).length} key points`}); break;
     case "research_activity": {
       if(tab==="drafts" && !R.drafts.length){ tab="research"; renderTabs(); }
       const k=d.kind;
-      if(k==="queries_generated"){ R.researchStage="Searching providers"; (d.queries||[]).forEach(q=>{ if(!R.researchQueries[q]) R.researchQueries[q]={status:"pending",provider:null,count:null}; }); R.researchLog.push(`Generated ${(d.queries||[]).length} search queries`); }
-      else if(k==="query_started"){ R.researchStage="Searching providers"; R.researchQueries[d.query]={status:"running",provider:d.provider,count:null}; R.researchLog.push(`Searching "${d.query}" via ${d.provider||"search"}`); }
-      else if(k==="query_completed"){ R.researchQueries[d.query]={status:"completed",provider:d.provider,count:d.count}; R.researchLog.push(`${d.provider||"Search"} returned ${d.count} results for "${d.query}"`); }
-      else if(k==="query_failed"){ R.researchQueries[d.query]={status:"failed",provider:d.provider,count:0}; R.researchLog.push(`${d.provider||"Search"} failed for "${d.query}": ${d.detail||"error"}`); }
-      else if(k==="source_found"){ R.researchStage="Collecting sources"; if(d.url) R.researchSources[d.url]={url:d.url,domain:d.domain,title:d.title,status:d.status||"discovered"}; R.researchLog.push(`Discovered ${d.domain||d.url||d.title}`); }
-      else if(k==="source_fetching"){ R.researchStage="Fetching websites"; if(d.url&&R.researchSources[d.url]) R.researchSources[d.url].status="fetching"; R.researchLog.push(`Fetching ${d.domain||d.url}`); }
-      else if(k==="source_completed"){ if(d.url&&R.researchSources[d.url]) R.researchSources[d.url].status=d.status||"retrieved"; R.researchLog.push(`Retrieved ${d.domain||d.url}`); }
-      else if(k==="source_failed"){ if(d.url&&R.researchSources[d.url]) R.researchSources[d.url].status="failed"; R.researchLog.push(`Failed ${d.domain||d.url}: ${d.detail||"error"}`); }
-      else if(k==="notes_extracting"){ R.researchStage="Extracting research notes"; R.researchLog.push(`Extracting notes from ${d.count||0} sources`); }
+      const upsert=(key,text,status,detail,url)=>{
+        const cur=R.researchLog.find(e=>e.key===key);
+        if(cur){ if(text) cur.text=text; if(status) cur.status=status; if(detail!==undefined) cur.detail=detail; if(url) cur.url=url; }
+        else R.researchLog.push({key,text,status,detail,url});
+      };
+      if(k==="queries_generated"){ R.researchStage="Searching providers"; R.researchLog.push({key:"qgen",text:`Generated ${(d.queries||[]).length} search queries`,status:"completed",detail:""}); }
+      else if(k==="query_started"){ R.researchStage="Searching providers"; upsert("q:"+d.query,`Searching "${d.query}"`,"running",d.provider||"search"); }
+      else if(k==="query_completed"){ upsert("q:"+d.query,`Searched "${d.query}"`,"completed",`${d.provider||"search"} · ${d.count} results`); }
+      else if(k==="query_failed"){ upsert("q:"+d.query,`Search failed for "${d.query}"`,"failed",`${d.provider||"search"} · ${d.detail||"error"}`); }
+      else if(k==="source_found"){ R.researchStage="Collecting sources"; upsert("s:"+(d.url||d.title),`Discovered ${d.domain||d.title||d.url}`,"completed",d.title||"",d.url); }
+      else if(k==="source_fetching"){ R.researchStage="Fetching websites"; upsert("s:"+d.url,`Fetching ${d.domain||d.url}`,"running",d.title||"",d.url); }
+      else if(k==="source_completed"){ upsert("s:"+d.url,`Retrieved ${d.domain||d.url}`,"completed",d.status==="empty"?"empty page":(d.title||""),d.url); }
+      else if(k==="source_failed"){ upsert("s:"+d.url,`Failed ${d.domain||d.url}`,"failed",d.detail||"fetch error",d.url); }
+      else if(k==="source_skipped"){ upsert("s:"+(d.url||d.title),`Skipped irrelevant: ${d.domain||d.title}`,"failed","off-topic",d.url); }
+      else if(k==="notes_extracting"){ R.researchStage="Extracting research notes"; R.researchLog.push({key:"notes",text:`Extracting research notes from ${d.count||0} sources`,status:"running",detail:""}); }
       break;
     }
     case "draft": R.drafts.push(d); if(d.mode==="revision") R.revisions=d.revision_round ?? R.revisions+1; selectedDraft=d.version; break;
@@ -976,13 +982,23 @@ function renderPanel(){
   }
   if(tab==="research"){
     const r=R.research;
-    const rq=Object.entries(R.researchQueries), rs=Object.values(R.researchSources);
     let liveHtml="";
-    if(R.researchStage||rq.length||rs.length||R.researchLog.length){
-      const qChips=rq.length?`<div class="chips" style="margin:6px 0">${rq.map(([q,info])=>`<span class="chip">${esc(q)} <span class="muted">(${esc(info.status)}${info.count!=null?` · ${info.count}`:""})</span></span>`).join("")}</div>`:"";
-      const sList=rs.length?`<ul class="issues" style="margin:6px 0">${rs.map(s=>`<li><span class="pill ${s.status==="retrieved"?"ok":s.status==="failed"?"bad":"warn"}" style="margin-right:6px">${esc(s.status)}</span>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.domain||s.url)}</a>`:esc(s.domain||"")}${s.title?` — <span class="muted">${esc(s.title)}</span>`:""}</li>`).join("")}</ul>`:"";
-      const feed=R.researchLog.length?`<div style="border-left:2px solid var(--accent);padding-left:18px;margin:14px 0 6px">${R.researchLog.map((l,idx)=>`<div style="position:relative;font:13.5px/1.6 var(--sans);margin:8px 0;color:var(--ink)"><span style="position:absolute;left:-24px;top:6px;width:10px;height:10px;border-radius:50%;background:${idx===R.researchLog.length-1&&!R.research?"var(--accent)":"var(--ink)"};border:2px solid var(--paper);box-shadow:0 0 0 1px var(--accent)"></span>${esc(l)}</div>`).join("")}</div>`:"";
-      liveHtml=`<div class="review" style="margin-bottom:14px"><header><b>Live Research</b>${R.researchStage?`<span class="pill ${R.research?"ok":"warn"}">${esc(R.researchStage)}</span>`:""}</header>${qChips}${sList}${feed}</div>`;
+    if(R.researchStage||R.researchLog.length){
+      const tl=R.researchLog.map(e=>{
+        const isRun=e.status==="running", isFail=e.status==="failed";
+        const dotStyle=isRun
+          ? "background:var(--accent);box-shadow:0 0 0 3px rgba(255,85,0,.22);animation:pulse 1.2s infinite"
+          : isFail
+          ? "background:var(--muted)"
+          : "background:var(--accent)";
+        const titleHtml=e.url?`<a href="${esc(e.url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">${esc(e.text)}</a>`:esc(e.text);
+        return `<div style="position:relative;margin:14px 0;padding-left:2px;${isFail?"color:var(--muted);text-decoration:line-through":"color:var(--ink)"}">
+          <span style="position:absolute;left:-25px;top:7px;width:10px;height:10px;border-radius:50%;border:2px solid var(--paper);${dotStyle}"></span>
+          <div style="font:500 16px/1.5 var(--sans)">${titleHtml}</div>
+          ${e.detail?`<div style="font:13.5px/1.4 var(--mono);color:var(--muted);margin-top:2px">${esc(e.detail)}</div>`:""}
+        </div>`;
+      }).join("");
+      liveHtml=`<div class="review" style="margin-bottom:16px"><header><b style="font-size:16px">Live Research</b>${R.researchStage?`<span class="pill ${R.research?"ok":"warn"}">${esc(R.researchStage)}</span>`:""}</header><div style="border-left:2px solid var(--accent);padding-left:18px;margin:12px 0 4px 6px">${tl}</div></div>`;
     }
     if(!r){ P.innerHTML=liveHtml||`<p class="muted">Research in progress…</p>`; return; }
     const qLen=(r.queries||[]).length, sLen=(r.sources||[]).length, kLen=(r.key_points||[]).length, stLen=(r.subtopics||[]).length;

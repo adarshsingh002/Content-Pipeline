@@ -78,21 +78,43 @@ def _domain(url: str | None) -> str | None:
         return None
 
 
+_STOP = {
+    "the", "and", "for", "with", "how", "what", "when", "where", "why", "from", "that", "this",
+    "into", "your", "about", "are", "was", "were", "can", "will", "not", "but", "use", "using",
+    "definition", "example", "examples", "tutorial", "guide", "overview", "introduction", "step",
+}
+
+
+def _keywords(text: str | None) -> set[str]:
+    if not text:
+        return set()
+    return {w for w in re.findall(r"[a-z0-9]{3,}", text.lower()) if w not in _STOP}
+
+
+def _is_relevant(r: RawResult, query: str, topic: str | None = None) -> bool:
+    kws = _keywords(topic) | _keywords(query)
+    if not kws:
+        return True
+    hay = f"{r.title or ''} {r.snippet or ''} {r.url or ''}".lower()
+    return any(k in hay for k in kws)
+
+
 def pick_results(
     queries: list[str],
     max_sources: int,
     backend: SearchBackend,
     on_event: Any = None,
+    topic: str | None = None,
 ) -> list[RawResult]:
     """Search every query, de-duplicate, and pick round-robin across queries up to `max_sources`."""
     per_query = max(2, -(-max_sources // max(1, len(queries))) + 1)
     buckets: list[list[RawResult]] = []
-    for q in queries:
+    for qi, q in enumerate(queries):
         if on_event:
             on_event({"kind": "query_started", "query": q, "provider": backend.name, "status": "running"})
         try:
             res = backend.search(q, per_query)
-            buckets.append(res)
+            buckets.append([(q, r) for r in res])
             if on_event:
                 on_event({"kind": "query_completed", "query": q, "provider": backend.name,
                           "status": "completed", "count": len(res)})
@@ -111,9 +133,14 @@ def pick_results(
         for b in buckets:
             if depth >= len(b) or len(picked) >= max_sources:
                 continue
-            r = b[depth]
+            q, r = b[depth]
             url_key, title_key = normalise_url(r.url), _clean(r.title).lower()
             if not title_key or (url_key and url_key in seen_urls) or title_key in seen_titles:
+                continue
+            if not _is_relevant(r, q, topic):
+                if on_event:
+                    on_event({"kind": "source_skipped", "url": r.url, "domain": _domain(r.url),
+                              "title": _clean(r.title), "status": "irrelevant"})
                 continue
             if url_key:
                 seen_urls.add(url_key)
@@ -128,8 +155,9 @@ def search_sources(
     max_sources: int,
     backend: SearchBackend,
     on_event: Any = None,
+    topic: str | None = None,
 ) -> list[Source]:
-    picked = pick_results(queries, max_sources, backend, on_event=on_event)
+    picked = pick_results(queries, max_sources, backend, on_event=on_event, topic=topic)
     sources = []
     for i, r in enumerate(picked, start=1):
         title = _clean(r.title)

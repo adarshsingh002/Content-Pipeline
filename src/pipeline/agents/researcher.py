@@ -47,7 +47,8 @@ class Researcher(BaseAgent):
         rag = self.config.rag
         if not rag.enabled:
             return search_sources(queries, max_sources, self.backend(),
-                                  on_event=lambda ev: self.emit("research_activity", ev))
+                                  on_event=lambda ev: self.emit("research_activity", ev),
+                                  topic=state.topic)
         from pipeline.rag import RAGResearch, make_embedder
 
         backend = self.backend()
