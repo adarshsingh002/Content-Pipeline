@@ -901,7 +901,21 @@ function bindExport(R, md){
   $("#copyBtn").onclick=async e=>{ try{ await navigator.clipboard.writeText(md); e.target.textContent="Copied"; }catch(_){ e.target.textContent="Copy blocked by browser"; } setTimeout(()=>e.target.textContent="Copy markdown",1500); };
   $("#dlBtn").onclick=()=>{ const a=el("a",{href:URL.createObjectURL(new Blob([md],{type:"text/markdown"})),download:(R.meta.topic.replace(/[^\w]+/g,"-").toLowerCase().slice(0,60)||"article")+".md"}); document.body.appendChild(a); a.click(); a.remove(); };
 }
+let streamTimer=null;
+function stopStream(){ if(streamTimer){ clearInterval(streamTimer); streamTimer=null; } }
+function streamMarkdown(md, el, pt){
+  stopStream();
+  const toks=md.split(/(\s+)/); let i=0;
+  const step=Math.max(4, Math.ceil(toks.length/60));
+  el.innerHTML="";
+  streamTimer=setInterval(()=>{
+    i=Math.min(toks.length, i+step);
+    el.innerHTML=renderMd(toks.slice(0,i).join(""), pt);
+    if(i>=toks.length) stopStream();
+  }, 25);
+}
 function renderPanel(){
+  stopStream();
   const R=RUN, P=$("#panel");
   const demoNote = R.meta.demo ? `<div class="banner" style="margin-bottom:14px">Demo mode: agents are simulated in the browser and the text is placeholder content. Switch to <b>Live API</b> to run the real pipeline.</div>` : "";
   if(tab==="article"){
@@ -937,8 +951,11 @@ function renderPanel(){
       if(corrs.length) h+=`<div class="rl-box" style="margin-bottom:12px"><div class="lbl" style="margin-bottom:4px">Editor corrections</div>${corrs.map(m=>`<div style="font-size:13px;margin:3px 0"><b>${esc(m[1])}:</b> <del>${esc(m[2])}</del> <span style="margin-left:4px">${esc(m[3])}</span></div>`).join("")}</div>`;
     }
     if(showDiff && prev){ h+=`<div class="diff">`+lineDiff(prev.markdown,d.markdown).map(([k,t])=>`<div class="${k==="+"?"add":k==="-"?"del":""}">${k===" "?"&nbsp;":k} ${esc(t)||"&nbsp;"}</div>`).join("")+`</div>`; }
-    else h+=`<div class="article">${renderMd(d.markdown,R.meta.post_type)}</div>`;
+    else h+=`<div class="article" id="draftBody">${renderMd(d.markdown,R.meta.post_type)}</div>`;
     P.innerHTML=h;
+    if(!showDiff && !R.article && d.version===R.drafts.at(-1).version){
+      const db=$("#draftBody"); if(db) streamMarkdown(d.markdown, db, R.meta.post_type);
+    }
     P.querySelectorAll(".ver").forEach(b=>b.onclick=()=>{selectedDraft=+b.dataset.v; renderPanel();});
     const dt=$("#diffT"); if(dt) dt.onchange=e=>{showDiff=e.target.checked; renderPanel();};
     return;
