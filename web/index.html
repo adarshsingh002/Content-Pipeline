@@ -911,7 +911,11 @@ function renderPanel(){
     let h=`<div class="toolbar"><div class="vers">`+R.drafts.map(x=>{ const r=R.reviews.find(y=>y.draft_version===x.version);
       return `<button type="button" class="ver ${x.version===selectedDraft?"on":""}" data-v="${x.version}">v${x.version}<span class="s">${x.mode==="fact_fix"?"fix":r?r.overall.toFixed(1):"—"}${R.best_version===x.version?" ★":""}</span></button>`; }).join("")+`</div>
       <label class="muted" style="display:flex;gap:6px;align-items:center;margin-left:auto"><input type="checkbox" id="diffT" ${showDiff?"checked":""} ${prev?"":"disabled"}> diff vs v${prev?prev.version:"–"}</label></div>`;
-    h+=`<p class="muted" style="margin-top:-4px">${esc(d.title)} · ${fmtInt(d.word_count)} words · written as <b>${esc(d.mode)}</b>${rv?` · editor ${rv.overall.toFixed(1)} (${rv.verdict})`:d.mode==="fact_fix"?" · not re-scored (goes straight to fact-check)":""}</p>`;
+    h+=`<p class="muted" style="margin-top:-4px">${esc(d.title)} · ${fmtInt(d.word_count)} words · written as <b>${esc(d.mode)}</b>${rv?` · editor ${rv.overall.toFixed(1)} (${rv.verdict})`:d.mode==="fact_fix"?" · not re-scored (goes straight to fact-check)":""}${!R.article?" · <i>live draft (agent-level)</i>":""}</p>`;
+    if(rv && rv.issues && rv.issues.length){
+      const corrs=rv.issues.map(x=>x.match(/^\[([^\]]+)\]\s*(.+?)\s*—\s*Fix:\s*(.+)$/)).filter(Boolean);
+      if(corrs.length) h+=`<div class="rl-box" style="margin-bottom:12px"><div class="lbl" style="margin-bottom:4px">Editor corrections</div>${corrs.map(m=>`<div style="font-size:13px;margin:3px 0"><b>${esc(m[1])}:</b> <del>${esc(m[2])}</del> <span style="margin-left:4px">${esc(m[3])}</span></div>`).join("")}</div>`;
+    }
     if(showDiff && prev){ h+=`<div class="diff">`+lineDiff(prev.markdown,d.markdown).map(([k,t])=>`<div class="${k==="+"?"add":k==="-"?"del":""}">${k===" "?"&nbsp;":k} ${esc(t)||"&nbsp;"}</div>`).join("")+`</div>`; }
     else h+=`<div class="article">${renderMd(d.markdown,R.meta.post_type)}</div>`;
     P.innerHTML=h;
