@@ -921,21 +921,39 @@ function renderPanel(){
   }
   if(tab==="reviews"){
     if(!R.reviews.length){ P.innerHTML=`<p class="muted">No editor reviews yet.</p>`; return; }
-    P.innerHTML=R.reviews.map(r=>`<div class="review"><header><b>Round ${r.round}</b><span class="muted">draft v${r.draft_version}</span>
+    const hist=R.reviews.length>1?`<div class="review" style="padding:10px 16px"><span class="lbl" style="margin-right:8px">Score history</span>${R.reviews.map(r=>`<span class="pill ${r.verdict==="approve"?"ok":"warn"}" style="margin-right:6px">R${r.round}: ${r.overall.toFixed(2)}</span>`).join("")}</div>`:"";
+    P.innerHTML=hist+R.reviews.map(r=>{
+      const inst=[], plain=[];
+      for(const x of r.issues){
+        const m=x.match(/^\[([^\]]+)\]\s*(.+?)\s*—\s*Fix:\s*(.+)$/);
+        if(m) inst.push({section:m[1],problem:m[2],suggestion:m[3]});
+        else plain.push(x);
+      }
+      const instHtml=inst.length?`<details style="margin-top:10px"><summary class="muted" style="cursor:pointer;font-size:12px">Structured revision instructions (${inst.length})</summary><ul class="issues">${inst.map(i=>`<li><b>${esc(i.section)}:</b> ${esc(i.problem)} <span class="muted">→ ${esc(i.suggestion)}</span></li>`).join("")}</ul></details>`:"";
+      const plainHtml=plain.length?`<ol class="issues">${plain.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:"";
+      const noIssues=!r.issues.length?`<div class="note">No issues.</div>`:"";
+      return `<div class="review"><header><b>Round ${r.round}</b><span class="muted">draft v${r.draft_version}</span>
       <span class="pill ${r.verdict==="approve"?"ok":"warn"}">${r.verdict}</span><span class="pill">overall ${r.overall.toFixed(2)}</span></header>
       <div class="bars">${Object.entries(r.scores).map(([k,v])=>`<span>${esc(k)}</span><div class="bar"><i class="${v<6?"low":""}" style="width:${v*10}%"></i></div><span style="font-family:var(--mono)">${v}</span>`).join("")}</div>
       ${r.resolved_previous?`<div class="note">Previous issues resolved: ${r.resolved_previous.resolved}/${r.resolved_previous.total}</div>`:""}
-      ${r.issues.length?`<ol class="issues">${r.issues.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:`<div class="note">No issues.</div>`}
-      <div class="note">Rule: approve if overall ≥ 8.0 and every criterion ≥ 6.${r.llm_verdict&&r.llm_verdict!==r.verdict?` LLM said “${esc(r.llm_verdict)}”; rule overrode it.`:""}</div></div>`).join("");
+      ${instHtml}${plainHtml}${noIssues}
+      <div class="note">Rule: approve if overall ≥ 8.0 and every criterion ≥ 6.${r.llm_verdict&&r.llm_verdict!==r.verdict?` LLM said “${esc(r.llm_verdict)}”; rule overrode it.`:""}</div></div>`;
+    }).join("");
     return;
   }
   if(tab==="factcheck"){
     if(!R.factChecks.length){ P.innerHTML=`<p class="muted">Fact-check hasn't run yet.</p>`; return; }
-    P.innerHTML=R.factChecks.map((f,k)=>`<div class="review"><header><b>Pass ${k+1}</b><span class="muted">draft v${f.draft_version}</span>
+    P.innerHTML=R.factChecks.map((f,k)=>{
+      const sup=f.checks.filter(c=>c.status==="supported").length;
+      const unsup=f.checks.filter(c=>c.status==="unsupported").length;
+      const contra=f.checks.filter(c=>c.status==="contradicted").length;
+      return `<div class="review"><header><b>Pass ${k+1}</b><span class="muted">draft v${f.draft_version}</span>
       <span class="pill ${f.passed?"ok":"bad"}">${f.passed?"passed":"failed"}</span><span class="pill">${Math.round(f.support_rate*100)}% supported</span>
+      <span class="pill ok">${sup} supported</span><span class="pill warn">${unsup} unsupported</span><span class="pill bad">${contra} contradicted</span>
       <span class="pill">${f.compile==null?"g++ unavailable":f.compile?"code compiles":"compile error"}</span></header>
       <table class="data"><tr><th>Claim</th><th>Status</th><th>Sources</th><th>Note</th></tr>
-      ${f.checks.map(c=>`<tr><td>${esc(c.claim)}</td><td><span class="st ${c.status}">${c.status}</span></td><td style="font-family:var(--mono)">${esc(c.source_ids.join(", ")||"—")}</td><td class="muted">${esc(c.note||"")}</td></tr>`).join("")}</table></div>`).join("");
+      ${f.checks.map(c=>`<tr><td>${esc(c.claim)}${c.evidence?`<details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:11px">Evidence</summary><div class="note" style="margin-top:4px">${esc(c.evidence)}</div></details>`:`<div class="muted" style="font-size:11px;margin-top:2px">Evidence unavailable</div>`}</td><td><span class="st ${c.status}">${c.status}</span></td><td style="font-family:var(--mono)">${esc(c.source_ids.join(", ")||"—")}</td><td class="muted">${esc(c.note||"")}</td></tr>`).join("")}</table></div>`;
+    }).join("");
     return;
   }
   if(tab==="research"){
