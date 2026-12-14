@@ -703,7 +703,7 @@ let showDiff = false;
 function newRun(meta){
   return { meta, status:"running", stop_reason:null, step:0, maxSteps: 2*meta.max_revisions+6,
     revisions:0, activeNode:null, visited:new Set(), hotEdges:new Set(), research:null,
-    drafts:[], reviews:[], factChecks:[], calls:[], log:[], article:null, best_version:null, t0:performance.now() };
+    drafts:[], reviews:[], factChecks:[], calls:[], log:[], researchLog:[], researchQueries:{}, researchSources:{}, researchStage:"", article:null, best_version:null, t0:performance.now() };
 }
 
 /* ============================ compose form ============================ */
@@ -811,10 +811,30 @@ function handle(type, d){
       R.log.push({node:d.node, msg: d.node==="writer" ? `start (${d.mode||"initial"})` : "start"});
       break;
     case "node_finished": R.lastNode=d.node; R.activeNode=null; R.log.push({node:d.node,msg:d.summary||"done"}); break;
-    case "research": R.research=d; break;
-    case "draft": R.drafts.push(d); if(d.mode==="revision") R.revisions=d.revision_round ?? R.revisions+1; selectedDraft=d.version; break;
-    case "review": R.reviews.push(d); if(d.llm_verdict && d.llm_verdict!==d.verdict) R.log.push({node:"editor",msg:`rule override: LLM said "${d.llm_verdict}", rule says "${d.verdict}"`}); break;
-    case "fact_check": R.factChecks.push(d); break;
+    case "research": R.research=d; R.researchStage="Research completed"; R.researchLog.forEach(e=>{ if(e.status==="running"||e.status==="fetching") e.status="completed"; }); R.researchLog.push({key:"done",text:"Research completed",status:"completed",detail:`${(d.sources||[]).length} sources, ${(d.key_points||[]).length} key points`}); break;
+    case "research_activity": {
+      if(tab==="drafts" && !R.drafts.length){ tab="research"; renderTabs(); }
+      const k=d.kind;
+      const upsert=(key,text,status,detail,url)=>{
+        const cur=R.researchLog.find(e=>e.key===key);
+        if(cur){ if(text) cur.text=text; if(status) cur.status=status; if(detail!==undefined) cur.detail=detail; if(url) cur.url=url; }
+        else R.researchLog.push({key,text,status,detail,url});
+      };
+      if(k==="queries_generated"){ R.researchStage="Searching providers"; R.researchLog.push({key:"qgen",text:`Generated ${(d.queries||[]).length} search queries`,status:"completed",detail:""}); }
+      else if(k==="query_started"){ R.researchStage="Searching providers"; upsert("q:"+d.query,`Searching "${d.query}"`,"running",d.provider||"search"); }
+      else if(k==="query_completed"){ upsert("q:"+d.query,`Searched "${d.query}"`,"completed",`${d.provider||"search"} · ${d.count} results`); }
+      else if(k==="query_failed"){ upsert("q:"+d.query,`Search failed for "${d.query}"`,"failed",`${d.provider||"search"} · ${d.detail||"error"}`); }
+      else if(k==="source_found"){ R.researchStage="Collecting sources"; upsert("s:"+(d.url||d.title),`Discovered ${d.domain||d.title||d.url}`,"completed",d.title||"",d.url); }
+      else if(k==="source_fetching"){ R.researchStage="Fetching websites"; upsert("s:"+d.url,`Fetching ${d.domain||d.url}`,"running",d.title||"",d.url); }
+      else if(k==="source_completed"){ upsert("s:"+d.url,`Retrieved ${d.domain||d.url}`,"completed",d.status==="empty"?"empty page":(d.title||""),d.url); }
+      else if(k==="source_failed"){ upsert("s:"+d.url,`Failed ${d.domain||d.url}`,"failed",d.detail||"fetch error",d.url); }
+      else if(k==="source_skipped"){ upsert("s:"+(d.url||d.title),`Skipped irrelevant: ${d.domain||d.title}`,"failed","off-topic",d.url); }
+      else if(k==="notes_extracting"){ R.researchStage="Extracting research notes"; R.researchLog.push({key:"notes",text:`Extracting research notes from ${d.count||0} sources`,status:"running",detail:""}); }
+      break;
+    }
+    case "draft": R.drafts.push(d); if(d.mode==="revision") R.revisions=d.revision_round ?? R.revisions+1; selectedDraft=d.version; tab="drafts"; renderTabs(); break;
+    case "review": R.reviews.push(d); if(d.llm_verdict && d.llm_verdict!==d.verdict) R.log.push({node:"editor",msg:`rule override: LLM said "${d.llm_verdict}", rule says "${d.verdict}"`}); tab="reviews"; renderTabs(); break;
+    case "fact_check": R.factChecks.push(d); tab="factcheck"; renderTabs(); break;
     case "call": R.calls.push(d); break;
     case "guard": R.log.push({node:"publish",msg:`guard tripped: ${d.reason}`}); break;
     case "run_finished": Object.assign(R,{status:d.status, stop_reason:d.stop_reason, article:d.article_markdown, best_version:d.best_version, activeNode:null}); R.visited.add("publish"); if(R.lastNode) R.hotEdges.add(R.lastNode+">publish"); R.log.push({node:"publish",msg:`${d.status}${d.stop_reason?" · "+d.stop_reason:""}`}); tab="article"; break;
@@ -897,7 +917,21 @@ function articleAnalytics(md){
   const avgSentenceLen=sentences?(w/sentences).toFixed(1):"0.0";
   return {words:w,readMin,headings,paragraphs,sentences,avgSentenceLen};
 }
+let streamTimer=null;
+function stopStream(){ if(streamTimer){ clearInterval(streamTimer); streamTimer=null; } }
+function streamMarkdown(md, el, pt){
+  stopStream();
+  const toks=md.split(/(\s+)/); let i=0;
+  const step=Math.max(4, Math.ceil(toks.length/60));
+  el.innerHTML="";
+  streamTimer=setInterval(()=>{
+    i=Math.min(toks.length, i+step);
+    el.innerHTML=renderMd(toks.slice(0,i).join(""), pt);
+    if(i>=toks.length) stopStream();
+  }, 25);
+}
 function renderPanel(){
+  stopStream();
   const R=RUN, P=$("#panel");
   const demoNote = R.meta.demo ? `<div class="banner" style="margin-bottom:14px">Demo mode: agents are simulated in the browser and the text is placeholder content. Switch to <b>Live API</b> to run the real pipeline.</div>` : "";
   if(tab==="article"){
@@ -929,10 +963,17 @@ function renderPanel(){
     let h=`<div class="toolbar"><div class="vers">`+R.drafts.map(x=>{ const r=R.reviews.find(y=>y.draft_version===x.version);
       return `<button type="button" class="ver ${x.version===selectedDraft?"on":""}" data-v="${x.version}">v${x.version}<span class="s">${x.mode==="fact_fix"?"fix":r?r.overall.toFixed(1):"—"}${R.best_version===x.version?" ★":""}</span></button>`; }).join("")+`</div>
       <label class="muted" style="display:flex;gap:6px;align-items:center;margin-left:auto"><input type="checkbox" id="diffT" ${showDiff?"checked":""} ${prev?"":"disabled"}> diff vs v${prev?prev.version:"–"}</label></div>`;
-    h+=`<p class="muted" style="margin-top:-4px">${esc(d.title)} · ${fmtInt(d.word_count)} words · written as <b>${esc(d.mode)}</b>${rv?` · editor ${rv.overall.toFixed(1)} (${rv.verdict})`:d.mode==="fact_fix"?" · not re-scored (goes straight to fact-check)":""}</p>`;
+    h+=`<p class="muted" style="margin-top:-4px">${esc(d.title)} · ${fmtInt(d.word_count)} words · written as <b>${esc(d.mode)}</b>${rv?` · editor ${rv.overall.toFixed(1)} (${rv.verdict})`:d.mode==="fact_fix"?" · not re-scored (goes straight to fact-check)":""}${!R.article?" · <i>live draft (agent-level)</i>":""}</p>`;
+    if(rv && rv.issues && rv.issues.length){
+      const corrs=rv.issues.map(x=>x.match(/^\[([^\]]+)\]\s*(.+?)\s*—\s*Fix:\s*(.+)$/)).filter(Boolean);
+      if(corrs.length) h+=`<div class="rl-box" style="margin-bottom:12px"><div class="lbl" style="margin-bottom:4px">Editor corrections</div>${corrs.map(m=>`<div style="font-size:13px;margin:3px 0"><b>${esc(m[1])}:</b> <del>${esc(m[2])}</del> <span style="margin-left:4px">${esc(m[3])}</span></div>`).join("")}</div>`;
+    }
     if(showDiff && prev){ h+=`<div class="diff">`+lineDiff(prev.markdown,d.markdown).map(([k,t])=>`<div class="${k==="+"?"add":k==="-"?"del":""}">${k===" "?"&nbsp;":k} ${esc(t)||"&nbsp;"}</div>`).join("")+`</div>`; }
-    else h+=`<div class="article">${renderMd(d.markdown,R.meta.post_type)}</div>`;
+    else h+=`<div class="article" id="draftBody">${renderMd(d.markdown,R.meta.post_type)}</div>`;
     P.innerHTML=h;
+    if(!showDiff && !R.article && d.version===R.drafts.at(-1).version){
+      const db=$("#draftBody"); if(db) streamMarkdown(d.markdown, db, R.meta.post_type);
+    }
     P.querySelectorAll(".ver").forEach(b=>b.onclick=()=>{selectedDraft=+b.dataset.v; renderPanel();});
     const dt=$("#diffT"); if(dt) dt.onchange=e=>{showDiff=e.target.checked; renderPanel();};
     return;
@@ -982,10 +1023,41 @@ function renderPanel(){
     return;
   }
   if(tab==="research"){
-    const r=R.research; if(!r){ P.innerHTML=`<p class="muted">Research in progress…</p>`; return; }
-    P.innerHTML=`<h3 style="margin-top:0">Queries</h3><div class="chips">${r.queries.map(q=>`<span class="chip">${esc(q)}</span>`).join("")}</div>
-      <h3>Key points</h3><ul>${r.key_points.map(x=>`<li>${inlineMd(x)}</li>`).join("")}</ul>
-      <h3>Sources</h3><ol class="sources">${r.sources.map(s=>`<li><code>${esc(s.id)}</code><b>${esc(s.title)}</b>${s.url?` · <span class="muted">${esc(s.url)}</span>`:""}<div class="muted">${esc(s.snippet)}</div></li>`).join("")}</ol>`;
+    const r=R.research;
+    let liveHtml="";
+    if(R.researchStage||R.researchLog.length){
+      const tl=R.researchLog.map((e,idx)=>{
+        const isLast=idx===R.researchLog.length-1&&!R.research, isFail=e.status==="failed";
+        const sqStyle=isLast
+          ? "background:var(--accent);border-color:var(--accent);animation:pulse 1.2s infinite"
+          : isFail
+          ? "background:var(--paper);border-color:var(--muted)"
+          : "background:var(--ink);border-color:var(--ink)";
+        const titleHtml=e.url?`<a href="${esc(e.url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">${esc(e.text)}</a>`:esc(e.text);
+        return `<div style="position:relative;margin:14px 0;padding-left:2px;${isFail?"color:var(--muted);text-decoration:line-through":"color:var(--ink)"}">
+          <span style="position:absolute;left:-23px;top:6px;width:8px;height:8px;border:1px solid;${sqStyle}"></span>
+          <div style="font:500 14px/1.5 var(--mono)">${titleHtml}</div>
+          ${e.detail?`<div style="font:12.5px/1.4 var(--mono);color:var(--muted);margin-top:2px">${esc(e.detail)}</div>`:""}
+        </div>`;
+      }).join("");
+      liveHtml=`<div class="review" style="margin-bottom:16px"><header><b style="font-size:16px">Live Research</b>${R.researchStage?`<span class="pill ${R.research?"ok":"warn"}">${esc(R.researchStage)}</span>`:""}</header><div style="border-left:1px solid var(--line);padding-left:18px;margin:12px 0 4px 6px">${tl}</div></div>`;
+    }
+    if(!r){ P.innerHTML=liveHtml||`<p class="muted">Research in progress…</p>`; return; }
+    const qLen=(r.queries||[]).length, sLen=(r.sources||[]).length, kLen=(r.key_points||[]).length, stLen=(r.subtopics||[]).length;
+    const sumHtml=`<div class="review" style="padding:10px 16px;margin-bottom:14px"><span class="lbl" style="margin-right:8px">Research Summary</span><span class="pill">${qLen} queries</span><span class="pill">${sLen} sources</span><span class="pill">${kLen} key points</span><span class="pill">${stLen} subtopics</span></div>`;
+    const listSec=(title,arr)=>arr&&arr.length?`<h3>${title}</h3><ul>${arr.map(x=>`<li>${inlineMd(x)}</li>`).join("")}</ul>`:"";
+    const srcHtml=(r.sources||[]).map(s=>{
+      let dom=""; try{ if(s.url) dom=new URL(s.url).hostname.replace(/^www\./,""); }catch{}
+      const link=s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener" class="muted">${esc(dom||s.url)}</a>`:"";
+      return `<li><code>${esc(s.id)}</code><b>${esc(s.title)}</b>${link?` · ${link}`:""}<div class="muted">${esc(s.snippet||"")}</div></li>`;
+    }).join("");
+    P.innerHTML=liveHtml+sumHtml+`<h3 style="margin-top:0">Queries</h3><div class="chips">${(r.queries||[]).map(q=>`<span class="chip">${esc(q)}</span>`).join("")}</div>`
+      +listSec("Subtopics",r.subtopics)
+      +`<h3>Key points</h3><ul>${(r.key_points||[]).map(x=>`<li>${inlineMd(x)}</li>`).join("")}</ul>`
+      +listSec("Examples",r.examples)
+      +listSec("Complexity facts",r.complexity_facts)
+      +listSec("Pitfalls",r.pitfalls)
+      +`<h3>Sources</h3><ol class="sources">${srcHtml}</ol>`;
     return;
   }
   if(tab==="telemetry"){
@@ -1030,7 +1102,7 @@ async function runLive(payload, emit){
   const {run_id}=await r.json();
   emit("run_started",{run_id});
   const es=new EventSource(`${apiBase()}/api/runs/${run_id}/events`);
-  const types=["node_started","node_finished","research","draft","review","fact_check","call","guard","run_finished","error"];
+  const types=["node_started","node_finished","research","research_activity","draft","review","fact_check","call","guard","run_finished","error"];
   let done=false;
   types.forEach(t=>es.addEventListener(t,ev=>{ let d; try{ d=JSON.parse(ev.data);}catch(_){return;} emit(t,d); if(t==="run_finished"||t==="error"){ done=true; es.close(); } }));
   es.onerror=()=>{ if(!done && RUN) { RUN.log.push({node:"publish",msg:"stream interrupted, reconnecting…",t:""}); renderRun(); } };
