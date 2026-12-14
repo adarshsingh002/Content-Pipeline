@@ -17,6 +17,12 @@ cp .env.example .env               # add the keys for the providers you use
 pytest -q                          # offline; needs no API keys
 ```
 
+## Source Quality Scoring & Live Research UI
+
+- **Deterministic scoring (`score_source()`):** Each retrieved source is scored 0–100 without extra LLM calls using keyword relevance (0–50), domain authority via `rag.authority.tier()` (0–30), and content richness beyond the snippet (0–20), then assigned a tier (`high`: 75–100, `medium`: 45–74, `low`: 0–44). This is a retrieval quality signal, not a guarantee of factual accuracy.
+- **Data models:** `Source` (`src/pipeline/state.py`) and `PublicSource` (`src/pipeline/events.py`) include optional `quality_score`, `quality_tier`, and `quality_breakdown` fields for backward compatibility.
+- **Live Research & SSE:** `research_activity` events (`queries_generated`, `query_started`, `query_completed`, `query_failed`, `source_found`, `source_fetching`, `source_completed`, `source_failed`, `source_skipped`, `source_scored`, `notes_extracting`) stream to the **Research** tab's vertical timeline, where each source also displays its quality badge and expandable breakdown.
+
 ## Any topic: general post types and RAG research
 
 Besides the six competitive-programming types, four **general** post types write about anything:

@@ -48,6 +48,7 @@ class ClaimOut(BaseModel):
     status: Literal["supported", "unsupported", "contradicted"]
     source_ids: list[str] = []
     note: str | None = None
+    evidence: str | None = None
 
 
 class FactOut(BaseModel):
@@ -125,7 +126,8 @@ class FactChecker(BaseAgent):
         spec = profile.fact_check
         lo, hi = spec.claims
         sources = state.research.sources if state.research else []
-        known = {s.id for s in sources}
+        by_id = {s.id: s.content for s in sources}
+        known = set(by_id)
         shown = self.sources_to_show(draft, sources)
         limit = self.config.limits.fact_check_source_chars
         source_text = "\n\n".join(f"[{s.id}] {s.title}{f' — {s.url}' if s.url else ''}\n{_cut(s.content, limit)}"
@@ -144,9 +146,17 @@ class FactChecker(BaseAgent):
         for c in out.checks[:hi]:
             ids = [i for i in dict.fromkeys(c.source_ids) if i in known]
             status, note = c.status, c.note
+            evidence = c.evidence.strip() if c.evidence and c.evidence.strip() else None
             if status == "supported" and not ids:
                 status, note = "unsupported", "no valid source id cited" + (f"; {note}" if note else "")
-            checks.append(ClaimCheck(claim=c.claim, status=status, source_ids=ids, note=note))
+                evidence = None
+            elif status == "supported" and evidence is not None:
+                norm_ev = " ".join(evidence.split()).lower()
+                if not any(norm_ev in " ".join(by_id[i].split()).lower() for i in ids):
+                    status = "unsupported"
+                    evidence = None
+                    note = "cited evidence not found in source" + (f"; {note}" if note else "")
+            checks.append(ClaimCheck(claim=c.claim, status=status, source_ids=ids, note=note, evidence=evidence))
 
         blocks = extract_cpp(draft.markdown) if profile.compiles_code else []   # only profiles that ask for code
         comp = compile_cpp(blocks, self.compiler())

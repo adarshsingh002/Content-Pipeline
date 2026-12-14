@@ -50,6 +50,9 @@ class PublicSource(_Strict):
     title: str
     url: str | None
     snippet: str
+    quality_score: int | None = None
+    quality_tier: str | None = None
+    quality_breakdown: dict[str, int] | None = None
 
 
 class ResearchEvent(_Strict):
@@ -105,10 +108,25 @@ class ErrorEvent(_Strict):
     node: NodeName | None = None
 
 
+class ResearchActivityEvent(_Strict):
+    kind: str
+    queries: list[str] = []
+    query: str | None = None
+    provider: str | None = None
+    url: str | None = None
+    domain: str | None = None
+    title: str | None = None
+    status: str | None = None
+    count: int | None = None
+    http_status: int | None = None
+    detail: str | None = None
+
+
 EVENT_MODELS: dict[str, type[BaseModel]] = {
     "node_started": NodeStartedEvent,
     "node_finished": NodeFinishedEvent,
     "research": ResearchEvent,
+    "research_activity": ResearchActivityEvent,
     "draft": DraftEvent,
     "review": ReviewEvent,
     "fact_check": FactCheckEvent,

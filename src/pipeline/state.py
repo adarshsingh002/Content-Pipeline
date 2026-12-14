@@ -19,6 +19,9 @@ class Source(BaseModel):
     url: str | None
     snippet: str                  # <= 800 chars, shown to Writer/Editor/UI
     content: str                  # <= 4000 chars of page text, used ONLY by Fact-Checker
+    quality_score: int | None = None
+    quality_tier: str | None = None
+    quality_breakdown: dict[str, int] | None = None
 
 
 class ResearchNotes(BaseModel):
@@ -60,6 +63,7 @@ class ClaimCheck(BaseModel):
     status: Literal["supported", "unsupported", "contradicted"]
     source_ids: list[str]
     note: str | None
+    evidence: str | None = None
 
 
 class FactCheckReport(BaseModel):

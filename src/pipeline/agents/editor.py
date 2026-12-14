@@ -41,10 +41,17 @@ class Scores(BaseModel):
     density: int = Field(ge=1, le=10)
 
 
+class RevisionInstruction(BaseModel):
+    section: str
+    problem: str
+    suggestion: str
+
+
 class EditorOut(BaseModel):
     scores: Scores
     verdict: Literal["approve", "revise"]
     issues: list[str] = []
+    instructions: list[RevisionInstruction] = []
     resolved_previous: ResolvedCount | None = None
     # anything else the LLM sends (e.g. "overall", "word_count") is ignored
 
@@ -93,7 +100,13 @@ class Editor(BaseAgent):
         scores = {c: getattr(out.scores, c) for c in CRITERIA}
         overall = round(fmean(scores.values()), 2)
         fmt = format_check(profile, draft)
-        issues = [*fmt, *(i.strip() for i in out.issues if i.strip())][:MAX_ISSUES]
+        structured = [
+            f"[{i.section.strip()}] {i.problem.strip()} — Fix: {i.suggestion.strip()}"
+            for i in out.instructions
+            if i.section.strip() and i.problem.strip() and i.suggestion.strip()
+        ]
+        plain = [i.strip() for i in out.issues if i.strip()]
+        issues = [*fmt, *structured, *plain][:MAX_ISSUES]
         approve = (overall >= self.config.approve_threshold
                    and min(scores.values()) >= self.config.min_criterion_score and not fmt)
         verdict = "approve" if approve else "revise"

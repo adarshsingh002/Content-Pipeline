@@ -92,8 +92,11 @@ def test_researcher_counts_from_profile(profile):
     assert 1 <= len(notes.sources) <= profile.research.max_sources
     assert all(len(s.snippet) <= SNIPPET_MAX and len(s.content) <= CONTENT_MAX for s in notes.sources)
     assert 6 <= len(notes.key_points) <= 15
-    assert sink.names() == ["node_started", "call", "call", "research", "node_finished"]
-    research_ev = sink.events[3].data
+    assert [n for n in sink.names() if n != "research_activity"] == [
+        "node_started", "call", "call", "research", "node_finished"
+    ]
+    assert "research_activity" in sink.names()
+    research_ev = next(e.data for e in sink.events if e.event == "research")
     assert all("content" not in s for s in research_ev["sources"])
     apply(state, upd)                                           # updates are valid state
 
@@ -138,3 +141,17 @@ def test_researcher_gives_up_cleanly():
     with pytest.raises(AgentError) as ei:
         Researcher(make_deps(llm)[0])(make_state())
     assert ei.value.agent == "researcher" and len(ei.value.calls) == 3
+
+
+def test_score_source_tiers_and_edge_cases():
+    from pipeline.tools.search import score_source
+    # Highly relevant authoritative source -> high (50 + 30 + 20 = 100)
+    s, t, bd = score_source('Segment Trees and Lazy Propagation', 'https://cp-algorithms.com/data_structures/segment_tree.html', 'Segment tree lazy propagation', 'Full page content ' * 20, 'Segment Trees and Lazy Propagation')
+    assert s >= 75 and t == 'high' and bd['content_richness'] == 20
+    # Irrelevant authoritative source -> not high (0 + 30 + 20 = 50 -> medium)
+    s2, t2, _ = score_source('Tax Filing', 'https://www.irs.gov/taxes', 'Income tax forms', 'Long content ' * 20, 'Segment Trees')
+    assert s2 == 50 and t2 == 'medium'
+    # Missing URL and snippet -> low
+    s3, t3, _ = score_source('Unrelated', None, '', '', 'Segment Trees')
+    assert s3 < 45 and t3 == 'low'
+
