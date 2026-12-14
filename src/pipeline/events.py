@@ -50,6 +50,9 @@ class PublicSource(_Strict):
     title: str
     url: str | None
     snippet: str
+    quality_score: int | None = None
+    quality_tier: str | None = None
+    quality_breakdown: dict[str, int] | None = None
 
 
 class ResearchEvent(_Strict):

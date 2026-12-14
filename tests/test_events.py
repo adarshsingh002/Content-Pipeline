@@ -47,7 +47,10 @@ def test_research_event_drops_source_content():
     notes = ResearchNotes(queries=["q"], key_points=["k [S1]"], subtopics=[], examples=[], complexity_facts=[],
                           pitfalls=[], sources=[Source(id="S1", title="t", url=None, snippet="s", content="SECRET")])
     ev = Event.build(1, "research", ResearchEvent.from_notes(notes))
-    assert ev.data["sources"] == [{"id": "S1", "title": "t", "url": None, "snippet": "s"}]
+    assert ev.data["sources"][0] == {
+        "id": "S1", "title": "t", "url": None, "snippet": "s",
+        "quality_score": None, "quality_tier": None, "quality_breakdown": None,
+    }
     with pytest.raises(ValidationError):                    # passing content directly is rejected
         Event.build(2, "research", notes)
 

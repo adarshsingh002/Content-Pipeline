@@ -92,6 +92,13 @@ class Researcher(BaseAgent):
 
         # 2. search (plain, or retrieval-augmented)
         sources = self.find_sources(queries, angles, profile, state)
+        from pipeline.tools.search import _domain, score_source
+        for s in sources:
+            if s.quality_score is None:
+                q_score, q_tier, q_bd = score_source(s.title, s.url, s.snippet, s.content, state.topic)
+                s.quality_score, s.quality_tier, s.quality_breakdown = q_score, q_tier, q_bd
+                self.emit("research_activity", {"kind": "source_scored", "url": s.url, "domain": _domain(s.url),
+                                                "title": s.title, "status": q_tier, "count": q_score})
         self.emit("research_activity", {"kind": "notes_extracting", "count": len(sources)})
 
         # 3. notes (snippets only; Source.content is for the Fact-Checker)
