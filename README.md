@@ -80,6 +80,18 @@ BM25 (no key, no extra dependency) otherwise. It is global config: the web UI ha
 
 Tip: Groq's free tier (about 7–8k input tokens per minute) is too small for the Writer's prompt. Use Gemini or OpenAI for real runs.
 
+## Fallback model and retries
+
+A model call that fails with a transport error (network failure, 408, 409, 429 or 5xx) is retried twice, waiting 1 s and
+then 2 s. No wait is longer than 5 seconds, even if the provider asks for more. If all three attempts fail and
+`fallback_model` is set in `config.yaml` (default here: `gemini-2.5-flash-lite`), the same request is made on that model,
+again with up to three attempts. It applies only to the configured provider's default model. Remove the line to turn it off.
+
+The fallback is covered by offline tests. Both Gemini models can be overloaded at the same time.
+
+**Known limitation:** a fact-fix rewrite goes straight back to the Fact-Checker, not the Editor, so its length and format
+are not checked again.
+
 ## Spec decisions
 
 Things SPEC.md leaves open, and how they were resolved.
@@ -98,7 +110,7 @@ Things SPEC.md leaves open, and how they were resolved.
 | 10 | Retries | `chat()` makes one request and raises `LLMTransportError` (retryable: network, 408/409/429, 5xx) or `LLMResponseError`. Retries are layered on top (see 13) so each attempt becomes an `AgentCall`. |
 | 11 | Token-usage fallback | When a provider reports no usage, tokens are estimated (tiktoken `cl100k_base`, else chars/4) and `Usage.estimated = True`. `AgentCall` (§5) has no `estimated` field and is left exactly as written, so the §9 flag is recorded on the `runs/metrics.jsonl` line only (not in `state.calls` or `call` events). |
 | 12 | MockLLM agent routing | `chat(..., agent=, step=)`. Real clients ignore these keyword arguments. Scripts are keyed by `"agent"` or `"agent.step"` (e.g. `researcher.queries`). Default JSON shapes match the agents' LLM output models (`QueriesOut`, `NotesOut`, `WriterOut`, `EditorOut`, `FactOut`). |
-| 13 | Transport retries | Live in `Telemetry.chat()` (2 retries, backoff 1 s then 2 s, each attempt recorded with an increasing `attempt`). JSON-parse retries (step 4) call it again with `attempt = previous + 1`. |
+| 13 | Transport retries | Live in `Telemetry.chat()` (2 retries, backoff 1 s then 2 s, no wait over 5 s, then the same on `fallback_model` if set; each attempt recorded with an increasing `attempt`). JSON-parse retries (step 4) call it again with `attempt = previous + 1`. |
 | 14 | Failed attempts | Recorded as an `AgentCall` with 0 tokens and 0 cost (the provider reported nothing), with the real latency. The metrics line carries the error text. |
 | 15 | Unpriced models | `cost_usd = 0.0` when the model has no entry in `prices_per_million` (e.g. Gemini/OpenAI defaults and `mock-1`). |
 | 16 | `runs/metrics.jsonl` line | `AgentCall` fields plus `ts`, `run_id`, `post_type`, `step`, `estimated`, `error`. Written under `metrics.jsonl.lock` (`filelock`). |

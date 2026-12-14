@@ -12,3 +12,6 @@ eval/runs/
 
 # local datasets (GoEmotions)
 data/
+
+# macOS
+.DS_Store

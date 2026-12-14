@@ -136,6 +136,9 @@ fields and the frontend must not change, so there is no per-run switch.
   (the provider fetched them).
 - Sources from an unreachable or robots-blocked site are simply absent; there is no retry across other URLs.
 - Retrieval quality for fresh news depends on the search backend; BM25 is lexical and misses paraphrases.
+- A fact-fix rewrite skips the Editor, so its length and format are not checked again.
+- Fallback model (`fallback_model` in `config.yaml`): used after the main model fails all its transport retries, on the
+  same provider only, so a provider-wide outage still stops the run. No wait between attempts exceeds 5 s.
 
 ## 7. Safety net
 
