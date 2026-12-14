@@ -962,9 +962,21 @@ function renderPanel(){
   }
   if(tab==="research"){
     const r=R.research; if(!r){ P.innerHTML=`<p class="muted">Research in progress…</p>`; return; }
-    P.innerHTML=`<h3 style="margin-top:0">Queries</h3><div class="chips">${r.queries.map(q=>`<span class="chip">${esc(q)}</span>`).join("")}</div>
-      <h3>Key points</h3><ul>${r.key_points.map(x=>`<li>${inlineMd(x)}</li>`).join("")}</ul>
-      <h3>Sources</h3><ol class="sources">${r.sources.map(s=>`<li><code>${esc(s.id)}</code><b>${esc(s.title)}</b>${s.url?` · <span class="muted">${esc(s.url)}</span>`:""}<div class="muted">${esc(s.snippet)}</div></li>`).join("")}</ol>`;
+    const qLen=(r.queries||[]).length, sLen=(r.sources||[]).length, kLen=(r.key_points||[]).length, stLen=(r.subtopics||[]).length;
+    const sumHtml=`<div class="review" style="padding:10px 16px;margin-bottom:14px"><span class="lbl" style="margin-right:8px">Research Summary</span><span class="pill">${qLen} queries</span><span class="pill">${sLen} sources</span><span class="pill">${kLen} key points</span><span class="pill">${stLen} subtopics</span></div>`;
+    const listSec=(title,arr)=>arr&&arr.length?`<h3>${title}</h3><ul>${arr.map(x=>`<li>${inlineMd(x)}</li>`).join("")}</ul>`:"";
+    const srcHtml=(r.sources||[]).map(s=>{
+      let dom=""; try{ if(s.url) dom=new URL(s.url).hostname.replace(/^www\./,""); }catch{}
+      const link=s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener" class="muted">${esc(dom||s.url)}</a>`:"";
+      return `<li><code>${esc(s.id)}</code><b>${esc(s.title)}</b>${link?` · ${link}`:""}<div class="muted">${esc(s.snippet||"")}</div></li>`;
+    }).join("");
+    P.innerHTML=sumHtml+`<h3 style="margin-top:0">Queries</h3><div class="chips">${(r.queries||[]).map(q=>`<span class="chip">${esc(q)}</span>`).join("")}</div>`
+      +listSec("Subtopics",r.subtopics)
+      +`<h3>Key points</h3><ul>${(r.key_points||[]).map(x=>`<li>${inlineMd(x)}</li>`).join("")}</ul>`
+      +listSec("Examples",r.examples)
+      +listSec("Complexity facts",r.complexity_facts)
+      +listSec("Pitfalls",r.pitfalls)
+      +`<h3>Sources</h3><ol class="sources">${srcHtml}</ol>`;
     return;
   }
   if(tab==="telemetry"){
