@@ -832,9 +832,9 @@ function handle(type, d){
       else if(k==="notes_extracting"){ R.researchStage="Extracting research notes"; R.researchLog.push({key:"notes",text:`Extracting research notes from ${d.count||0} sources`,status:"running",detail:""}); }
       break;
     }
-    case "draft": R.drafts.push(d); if(d.mode==="revision") R.revisions=d.revision_round ?? R.revisions+1; selectedDraft=d.version; if(tab==="research"||tab==="reviews"||tab==="factcheck"){ tab="drafts"; renderTabs(); } break;
-    case "review": R.reviews.push(d); if(d.llm_verdict && d.llm_verdict!==d.verdict) R.log.push({node:"editor",msg:`rule override: LLM said "${d.llm_verdict}", rule says "${d.verdict}"`}); if(tab==="drafts"){ tab="reviews"; renderTabs(); } break;
-    case "fact_check": R.factChecks.push(d); if(tab==="drafts"||tab==="reviews"){ tab="factcheck"; renderTabs(); } break;
+    case "draft": R.drafts.push(d); if(d.mode==="revision") R.revisions=d.revision_round ?? R.revisions+1; selectedDraft=d.version; tab="drafts"; renderTabs(); break;
+    case "review": R.reviews.push(d); if(d.llm_verdict && d.llm_verdict!==d.verdict) R.log.push({node:"editor",msg:`rule override: LLM said "${d.llm_verdict}", rule says "${d.verdict}"`}); tab="reviews"; renderTabs(); break;
+    case "fact_check": R.factChecks.push(d); tab="factcheck"; renderTabs(); break;
     case "call": R.calls.push(d); break;
     case "guard": R.log.push({node:"publish",msg:`guard tripped: ${d.reason}`}); break;
     case "run_finished": Object.assign(R,{status:d.status, stop_reason:d.stop_reason, article:d.article_markdown, best_version:d.best_version, activeNode:null}); R.visited.add("publish"); if(R.lastNode) R.hotEdges.add(R.lastNode+">publish"); R.log.push({node:"publish",msg:`${d.status}${d.stop_reason?" · "+d.stop_reason:""}`}); tab="article"; break;
