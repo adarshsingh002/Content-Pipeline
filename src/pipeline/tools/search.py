@@ -150,6 +150,33 @@ def pick_results(
     return picked
 
 
+def score_source(
+    title: str,
+    url: str | None,
+    snippet: str,
+    content: str,
+    topic: str | None = None,
+) -> tuple[int, str, dict[str, int]]:
+    """Deterministic 0-100 source quality score: keyword relevance (50) + domain authority (30) + richness (20)."""
+    from pipeline.rag.authority import tier as domain_tier
+
+    kws = _keywords(topic)
+    if kws:
+        hay = f"{title or ''} {snippet or ''}".lower()
+        matched = sum(1 for k in kws if k in hay)
+        kw_pts = round(50 * matched / len(kws))
+    else:
+        kw_pts = 0
+
+    t = domain_tier(url)
+    auth_pts = 30 if t == 0 else (15 if t == 1 else 0)
+    rich_pts = 20 if (content.strip() and len(content.strip()) > len(snippet.strip())) else 0
+
+    total = min(100, kw_pts + auth_pts + rich_pts)
+    q_tier = "high" if total >= 75 else ("medium" if total >= 45 else "low")
+    return total, q_tier, {"keyword_relevance": kw_pts, "domain_authority": auth_pts, "content_richness": rich_pts}
+
+
 def search_sources(
     queries: list[str],
     max_sources: int,
@@ -181,8 +208,14 @@ def search_sources(
                               "status": "failed", "detail": str(e)[:200]})
         elif on_event:
             on_event({"kind": "source_completed", "url": r.url, "domain": dom, "title": title, "status": "retrieved"})
+        final_content = _truncate(content or snippet, CONTENT_MAX)
+        q_score, q_tier, q_bd = score_source(title, r.url, snippet, final_content, topic)
+        if on_event:
+            on_event({"kind": "source_scored", "url": r.url, "domain": dom, "title": title,
+                      "status": q_tier, "count": q_score})
         sources.append(Source(id=f"S{i}", title=title, url=r.url, snippet=snippet,
-                              content=_truncate(content or snippet, CONTENT_MAX)))
+                              content=final_content, quality_score=q_score,
+                              quality_tier=q_tier, quality_breakdown=q_bd))
     return sources
 
 

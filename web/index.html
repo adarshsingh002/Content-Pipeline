@@ -829,6 +829,7 @@ function handle(type, d){
       else if(k==="source_completed"){ upsert("s:"+d.url,`Retrieved ${d.domain||d.url}`,"completed",d.status==="empty"?"empty page":(d.title||""),d.url); }
       else if(k==="source_failed"){ upsert("s:"+d.url,`Failed ${d.domain||d.url}`,"failed",d.detail||"fetch error",d.url); }
       else if(k==="source_skipped"){ upsert("s:"+(d.url||d.title),`Skipped irrelevant: ${d.domain||d.title}`,"failed","off-topic",d.url); }
+      else if(k==="source_scored"){ upsert("s:"+(d.url||d.title),`Scored ${d.domain||d.title||d.url}`,"completed",`${d.status||"scored"} · ${d.count??0}/100`,d.url); }
       else if(k==="notes_extracting"){ R.researchStage="Extracting research notes"; R.researchLog.push({key:"notes",text:`Extracting research notes from ${d.count||0} sources`,status:"running",detail:""}); }
       break;
     }
@@ -1024,7 +1025,10 @@ function renderPanel(){
     const srcHtml=(r.sources||[]).map(s=>{
       let dom=""; try{ if(s.url) dom=new URL(s.url).hostname.replace(/^www\./,""); }catch{}
       const link=s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener" class="muted">${esc(dom||s.url)}</a>`:"";
-      return `<li><code>${esc(s.id)}</code><b>${esc(s.title)}</b>${link?` · ${link}`:""}<div class="muted">${esc(s.snippet||"")}</div></li>`;
+      const qCls=s.quality_tier==="high"?"ok":s.quality_tier==="low"?"bad":"warn";
+      const qBadge=s.quality_score!=null?` <span class="pill ${qCls}">${s.quality_score}/100 · ${esc(s.quality_tier||"")}</span>`:"";
+      const bd=s.quality_breakdown?`<details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:11px">Quality breakdown</summary><div class="note" style="margin-top:4px">Keyword relevance: ${s.quality_breakdown.keyword_relevance??0}/50 · Domain authority: ${s.quality_breakdown.domain_authority??0}/30 · Content richness: ${s.quality_breakdown.content_richness??0}/20</div></details>`:"";
+      return `<li><code>${esc(s.id)}</code><b>${esc(s.title)}</b>${link?` · ${link}`:""}${qBadge}<div class="muted">${esc(s.snippet||"")}</div>${bd}</li>`;
     }).join("");
     P.innerHTML=liveHtml+sumHtml+`<h3 style="margin-top:0">Queries</h3><div class="chips">${(r.queries||[]).map(q=>`<span class="chip">${esc(q)}</span>`).join("")}</div>`
       +listSec("Subtopics",r.subtopics)
