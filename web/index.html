@@ -981,7 +981,7 @@ function renderPanel(){
     if(R.researchStage||rq.length||rs.length||R.researchLog.length){
       const qChips=rq.length?`<div class="chips" style="margin:6px 0">${rq.map(([q,info])=>`<span class="chip">${esc(q)} <span class="muted">(${esc(info.status)}${info.count!=null?` · ${info.count}`:""})</span></span>`).join("")}</div>`:"";
       const sList=rs.length?`<ul class="issues" style="margin:6px 0">${rs.map(s=>`<li><span class="pill ${s.status==="retrieved"?"ok":s.status==="failed"?"bad":"warn"}" style="margin-right:6px">${esc(s.status)}</span>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.domain||s.url)}</a>`:esc(s.domain||"")}${s.title?` — <span class="muted">${esc(s.title)}</span>`:""}</li>`).join("")}</ul>`:"";
-      const feed=R.researchLog.length?`<pre class="raw" style="max-height:110px;margin:6px 0 0;font-size:11px">${esc(R.researchLog.slice(-15).join("\n"))}</pre>`:"";
+      const feed=R.researchLog.length?`<div style="border-left:2px solid var(--accent);padding-left:14px;margin:10px 0 0">${R.researchLog.map(l=>`<div style="position:relative;font:12px/1.6 var(--mono);margin:4px 0;color:var(--ink)"><span style="position:absolute;left:-19px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--accent)"></span>${esc(l)}</div>`).join("")}</div>`:"";
       liveHtml=`<div class="review" style="margin-bottom:14px"><header><b>Live Research</b>${R.researchStage?`<span class="pill ${R.research?"ok":"warn"}">${esc(R.researchStage)}</span>`:""}</header>${qChips}${sList}${feed}</div>`;
     }
     if(!r){ P.innerHTML=liveHtml||`<p class="muted">Research in progress…</p>`; return; }
