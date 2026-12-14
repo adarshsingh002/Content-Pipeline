@@ -60,6 +60,7 @@ class ClaimCheck(BaseModel):
     status: Literal["supported", "unsupported", "contradicted"]
     source_ids: list[str]
     note: str | None
+    evidence: str | None = None
 
 
 class FactCheckReport(BaseModel):

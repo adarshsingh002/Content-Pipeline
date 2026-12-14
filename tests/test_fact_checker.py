@@ -194,3 +194,51 @@ def test_fact_checker_shows_everything_when_the_draft_cites_nothing_or_filter_is
     s = with_markdown(written(), "No citations at all.\n")
     _, llm, _ = run_fc(s)
     assert all(f"[S{i}]" in _src_blocks(llm) for i in range(1, len(s.research.sources) + 1))
+
+
+def test_supported_claim_with_valid_evidence_preserved():
+    s = written()
+    excerpt = s.research.sources[0].content[:30].strip()
+    checks = [
+        {"claim": f"c{i}", "status": "supported", "source_ids": ["S1"], "note": None, "evidence": excerpt}
+        for i in range(10)
+    ]
+    upd, _, _ = run_fc(s, {"checks": checks})
+    report = upd["fact_checks"][0]
+    assert report.passed is True
+    assert all(c.status == "supported" and c.evidence == excerpt for c in report.checks)
+
+
+def test_supported_claim_with_fabricated_evidence_downgraded():
+    s = written()
+    checks = [
+        {"claim": "real", "status": "supported", "source_ids": ["S1"], "note": None,
+         "evidence": s.research.sources[0].content[:25].strip()},
+        *[{"claim": f"fake{i}", "status": "supported", "source_ids": ["S1"], "note": None,
+           "evidence": "THIS TEXT DOES NOT EXIST IN ANY SOURCE"} for i in range(9)],
+    ]
+    upd, _, _ = run_fc(s, {"checks": checks})
+    report = upd["fact_checks"][0]
+    assert report.checks[0].status == "supported"
+    for c in report.checks[1:]:
+        assert c.status == "unsupported"
+        assert c.evidence is None
+        assert "cited evidence not found in source" in (c.note or "")
+
+
+def test_supported_claim_with_uncited_source_evidence_downgraded():
+    s = written()
+    s2_excerpt = s.research.sources[1].content[:25].strip()
+    checks = [
+        {"claim": "real", "status": "supported", "source_ids": ["S1"], "note": None,
+         "evidence": s.research.sources[0].content[:25].strip()},
+        *[{"claim": f"wrong_src{i}", "status": "supported", "source_ids": ["S1"], "note": None,
+           "evidence": s2_excerpt} for i in range(9)],
+    ]
+    upd, _, _ = run_fc(s, {"checks": checks})
+    report = upd["fact_checks"][0]
+    assert report.checks[0].status == "supported"
+    for c in report.checks[1:]:
+        assert c.status == "unsupported"
+        assert c.evidence is None
+        assert "cited evidence not found in source" in (c.note or "")
