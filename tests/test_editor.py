@@ -135,3 +135,16 @@ def test_editor_prompt_context():
         assert src.snippet not in p and src.content not in p
     assert "FULL TEXT" not in p
     assert_context_only_in_tags(p)
+
+
+def test_structured_revision_instructions_formatted():
+    payload = out(depth=5, verdict="revise", issues=["plain issue"])
+    payload["instructions"] = [
+        {"section": "Complexity", "problem": "Missing space bound", "suggestion": "Add O(n) space analysis"}
+    ]
+    upd, _, _ = run_editor(written(), payload)
+    r = upd["reviews"][0]
+    assert r.issues == [
+        "[Complexity] Missing space bound — Fix: Add O(n) space analysis",
+        "plain issue",
+    ]
