@@ -100,7 +100,10 @@ def run(
     )
     from pipeline.emotions import EmotionExamples
 
-    deps = AgentDeps(llm=llm, config=cfg, search=search, emotions=EmotionExamples.from_config(cfg.emotions))
+    from pipeline.feedback import FeedbackStore
+
+    deps = AgentDeps(llm=llm, config=cfg, search=search, emotions=EmotionExamples.from_config(cfg.emotions),
+                     feedback=FeedbackStore(Path(runs_dir) / "feedback.jsonl"))
     typer.echo(f"run {state.run_id} · {profile.label} · provider {llm.provider} ({llm.model}) · "
                f"step cap {max_steps(state, deps)} · budget {state.token_budget:,} tokens\n")
 

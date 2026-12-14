@@ -36,6 +36,7 @@ from pipeline import REPO_ROOT, Config, load_config
 from pipeline.agents.base import AgentDeps
 from pipeline.emotions import Emotion, EmotionExamples
 from pipeline.events import Emitter, Event, read_jsonl
+from pipeline.feedback import Change, FeedbackStore, Rating
 from pipeline.graph import CancelToken, run_pipeline
 from pipeline.llm.client import LLM, enabled_providers, get_llm, resolve_provider
 from pipeline.post_types import all_profiles, load_post_types
@@ -60,6 +61,13 @@ class RunRequest(BaseModel):
     provider: str | None = None                         # must be an enabled provider; never accept API keys
     max_revisions: conint(ge=0, le=3) = 3
     token_budget: conint(ge=10_000, le=200_000) = 80_000
+
+
+class FeedbackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rating: Rating
+    changes: list[Change] = []
 
 
 # --------------------------------------------------------------------------- run manager
@@ -108,6 +116,7 @@ class RunManager:
         self.llm_factory = llm_factory
         self.cxx = cxx
         self.runs: dict[str, RunRecord] = {}
+        self.feedback = FeedbackStore(self.runs_dir / "feedback.jsonl")
 
     # -- providers
 
@@ -138,7 +147,8 @@ class RunManager:
             llm = get_llm(provider, config=self.config)
         search = MockSearch() if getattr(llm, "provider", "") == "mock" else None
         return AgentDeps(llm=llm, config=self.config, search=search, cxx=self.cxx,
-                         emotions=EmotionExamples.from_config(self.config.emotions))
+                         emotions=EmotionExamples.from_config(self.config.emotions),
+                         feedback=self.feedback)
 
     async def start(self, req: RunRequest, provider: str) -> RunRecord:
         run_id = datetime.now().strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(3)
@@ -283,6 +293,15 @@ def create_app(*, mock: bool = False, config: Config | None = None, runs_dir: st
             return {"ok": True, "already_finished": True}
         rec.cancel.cancel()
         return {"ok": True, "already_finished": False}
+
+    @app.post("/api/runs/{run_id}/feedback")
+    def feedback(run_id: str, req: FeedbackRequest) -> dict[str, Any]:
+        get_rec_or_404(run_id)
+        s = manager.load_state(run_id)
+        if s is None or s.status not in ("published", "published_with_warnings"):
+            raise HTTPException(409, "feedback is accepted once the post is published")
+        manager.feedback.save(run_id, s.post_type, req.rating, req.changes)   # post type from the run, not the client
+        return {"ok": True}
 
     @app.get("/api/runs/{run_id}/events")
     async def events(run_id: str, request: Request, last_event_id: int | None = None) -> EventSourceResponse:

@@ -931,6 +931,25 @@ function streamMarkdown(md, el, pt){
     if(i>=toks.length) stopStream();
   }, 25);
 }
+const RATINGS=[["satisfactory","Satisfactory"],["needs_improvement","Needs improvement"],["unsatisfactory","Unsatisfactory"]];
+const CHANGE_PICKS=[["too_long","Too long"],["too_short","Too short"],["too_formal","Too formal"],["too_casual","Too casual"],["too_technical","Too technical"],["too_simple","Too simple"],["missed_details","Missed details I gave"],["no_hashtags_emojis","Remove hashtags or emojis"]];
+function renderFeedback(R){
+  const box=$("#feedbackBox"); if(!box) return;
+  const fb=R.feedback||(R.feedback={rating:null,changes:[],note:""});
+  box.innerHTML=`<span class="lbl">How was this post?</span><div class="tog" id="rateTog" role="radiogroup" aria-label="Rating"></div>
+    <span class="lbl" style="display:block;margin-top:12px">What should change? (optional)</span><div class="tog" id="changeTog" role="group" aria-label="What should change"></div>
+    <div class="toolbar" style="margin-top:12px"><button class="btn" type="button" id="fbSend" ${fb.rating?"":"disabled"}>Save feedback</button><span class="muted">${esc(fb.note)}</span></div>`;
+  RATINGS.forEach(([v,label])=>$("#rateTog").appendChild(el("button",{type:"button",role:"radio","aria-checked":String(fb.rating===v),class:fb.rating===v?"on":"",onclick:()=>{fb.rating=v;fb.note="";renderFeedback(R);}},label)));
+  CHANGE_PICKS.forEach(([v,label])=>$("#changeTog").appendChild(el("button",{type:"button","aria-pressed":String(fb.changes.includes(v)),class:fb.changes.includes(v)?"on":"",onclick:()=>{fb.changes=fb.changes.includes(v)?fb.changes.filter(c=>c!==v):[...fb.changes,v];fb.note="";renderFeedback(R);}},label)));
+  $("#fbSend").onclick=async()=>{
+    try{
+      const r=await fetch(`${apiBase()}/api/runs/${R.meta.run_id}/feedback`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({rating:fb.rating,changes:fb.changes})});
+      if(!r.ok) throw 0;
+      fb.note="Saved. Your picks guide later posts of this type.";
+    }catch(_){ fb.note="Could not save feedback."; }
+    if(R===RUN) renderFeedback(R);
+  };
+}
 function renderPanel(){
   stopStream();
   const R=RUN, P=$("#panel");
@@ -945,8 +964,9 @@ function renderPanel(){
     const a=articleAnalytics(R.article);
     const analyticsHtml=`<div class="review" style="padding:10px 16px;margin-bottom:14px"><span class="lbl" style="margin-right:8px">Content Analytics</span><span class="pill">${fmtInt(a.words)} words</span><span class="pill">${a.readMin} min read</span><span class="pill">${a.headings} headings</span><span class="pill">${a.paragraphs} paragraphs</span><span class="pill">${a.sentences} sentences</span><span class="pill">${a.avgSentenceLen} words/sentence</span></div>`;
     P.innerHTML = demoNote + `<div class="toolbar"><button class="btn" type="button" id="copyBtn">Copy markdown</button><button class="btn" type="button" id="dlBtn">Download .md</button>
-      <span class="muted">published draft v${R.best_version} · ${fmtInt(words(R.article))} words</span></div>` + analyticsHtml + `<div class="article">${renderMd(R.article, pt)}</div>`;
+      <span class="muted">published draft v${R.best_version} · ${fmtInt(words(R.article))} words</span></div>` + analyticsHtml + `<div class="article">${renderMd(R.article, pt)}</div>` + (!R.meta.demo && /^published/.test(R.status) ? `<div class="review" id="feedbackBox" style="padding:12px 16px;margin-top:14px"></div>` : "");
     bindExport(R, R.article);
+    renderFeedback(R);
     return;
   }
   if(tab==="raw"){

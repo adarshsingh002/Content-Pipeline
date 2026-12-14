@@ -73,6 +73,7 @@ class AgentDeps:
     cxx: str | None = "auto"                 # fact-checker: "auto" = g++ on PATH, None = never compile
     embedder: Any = None                     # researcher RAG: an rag.Embedder (None = from config.rag.embedder)
     emotions: Any = None                     # writer: an emotions.EmotionExamples (None = emotion guidance only)
+    feedback: Any = None                     # writer: a feedback.FeedbackStore (None = no style notes)
     retriever: Any = None                    # researcher RAG: extra rag.Retriever, e.g. a persistent index
     sleep: Callable[[float], None] = time.sleep
 

@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from pipeline.markdown_clean import clean_markdown
 from pipeline.emotions import prompt_values as emotion_values
+from pipeline.feedback import prompt_values as feedback_values
 from pipeline.agents.base import AgentError, BaseAgent, bullets, user_context_block
 from pipeline.events import DraftEvent
 from pipeline.post_types import PostTypeProfile
@@ -142,7 +143,11 @@ class Writer(BaseAgent):
     def _brief(self, state: PipelineState) -> dict[str, str]:
         return dict(topic=state.topic, audience=state.audience, user_context=user_context_block(state.context),
                     research=render_research(state.research, self.config.limits.snippet_chars),
-                    **self._emotion(state))
+                    **self._emotion(state), **self._feedback(state))
+
+    def _feedback(self, state: PipelineState) -> dict[str, str]:
+        store = self.deps.feedback
+        return feedback_values(store.notes(state.post_type) if store else [])
 
     def _emotion(self, state: PipelineState) -> dict[str, str]:
         """The emotion guidance (and tone examples, if a dataset is configured). Empty unless the type offers it."""

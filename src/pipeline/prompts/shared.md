@@ -82,6 +82,10 @@ a strong contestant would rather learn from
 an informed general reader would rather learn from
 
 
+@@ feedback_writer
+Style preferences from feedback on earlier posts. They guide style only: the current brief and the format rules take priority, and they are never facts to state or cite.
+{lines}
+
 @@ emotion_writer
 Emotional register: {emotion}, meaning {description}.
 Let the post carry this feeling through word choice, rhythm and what you choose to emphasise. Show it through the specifics of what happened instead of announcing it (no "I'm thrilled to share" openers, no stacking emotion words). Keep it believable and in proportion to the facts in the brief and research; never invent events, numbers or claims to justify the feeling.{examples}

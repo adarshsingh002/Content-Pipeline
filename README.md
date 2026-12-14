@@ -98,6 +98,16 @@ The fallback is covered by offline tests. Both Gemini models can be overloaded a
 **Known limitation:** a fact-fix rewrite goes straight back to the Fact-Checker, not the Editor, so its length and format
 are not checked again.
 
+## Feedback memory
+
+After a post is published in Live mode, the web page asks "How was this post?" (Satisfactory, Needs improvement,
+Unsatisfactory) and, optionally, what should change. This is stored through `POST /api/runs/{id}/feedback` in
+`runs/feedback.jsonl`, which stays on your machine. Up to three of the latest picks for that post type are added to the
+Writer's prompt as style preferences; a newer opposite pick (too short after too long) replaces the older one. A rating
+with no picks is recorded but changes nothing. No model is trained, and the notes are never used as facts. The command
+line reads the same file from its runs folder. SPEC.md does not describe this feature. To forget all feedback, delete the
+file.
+
 ## Spec decisions
 
 Things SPEC.md leaves open, and how they were resolved.

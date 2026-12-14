@@ -21,7 +21,7 @@ Reply with ONE JSON object: {"title": "...", "markdown": "..."} where "markdown"
 Topic: {topic}
 Audience: {audience}
 User brief:
-{user_context}{emotion_block}
+{user_context}{emotion_block}{feedback_block}
 
 Research notes (cite sources inline as [S1], [S2, S4]; only use ids listed here):
 {research}
@@ -32,7 +32,7 @@ Write the post now, following the specification exactly: word range, section hea
 Topic: {topic}
 Audience: {audience}
 User brief:
-{user_context}{emotion_block}
+{user_context}{emotion_block}{feedback_block}
 
 Research notes (cite sources inline as [S1], [S2, S4]; only use ids listed here):
 {research}
