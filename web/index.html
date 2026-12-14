@@ -984,18 +984,18 @@ function renderPanel(){
     const r=R.research;
     let liveHtml="";
     if(R.researchStage||R.researchLog.length){
-      const tl=R.researchLog.map(e=>{
-        const isRun=e.status==="running", isFail=e.status==="failed";
-        const sqStyle=isRun
+      const tl=R.researchLog.map((e,idx)=>{
+        const isLast=idx===R.researchLog.length-1&&!R.research, isFail=e.status==="failed";
+        const sqStyle=isLast
           ? "background:var(--accent);border-color:var(--accent);animation:pulse 1.2s infinite"
           : isFail
           ? "background:var(--paper);border-color:var(--muted)"
-          : "background:var(--accent);border-color:var(--accent)";
+          : "background:var(--ink);border-color:var(--ink)";
         const titleHtml=e.url?`<a href="${esc(e.url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">${esc(e.text)}</a>`:esc(e.text);
         return `<div style="position:relative;margin:14px 0;padding-left:2px;${isFail?"color:var(--muted);text-decoration:line-through":"color:var(--ink)"}">
-          <span style="position:absolute;left:-23px;top:7px;width:8px;height:8px;border:1px solid;${sqStyle}"></span>
-          <div style="font:500 16px/1.5 var(--sans)">${titleHtml}</div>
-          ${e.detail?`<div style="font:13.5px/1.4 var(--mono);color:var(--muted);margin-top:2px">${esc(e.detail)}</div>`:""}
+          <span style="position:absolute;left:-23px;top:6px;width:8px;height:8px;border:1px solid;${sqStyle}"></span>
+          <div style="font:500 14px/1.5 var(--mono)">${titleHtml}</div>
+          ${e.detail?`<div style="font:12.5px/1.4 var(--mono);color:var(--muted);margin-top:2px">${esc(e.detail)}</div>`:""}
         </div>`;
       }).join("");
       liveHtml=`<div class="review" style="margin-bottom:16px"><header><b style="font-size:16px">Live Research</b>${R.researchStage?`<span class="pill ${R.research?"ok":"warn"}">${esc(R.researchStage)}</span>`:""}</header><div style="border-left:1px solid var(--line);padding-left:18px;margin:12px 0 4px 6px">${tl}</div></div>`;
