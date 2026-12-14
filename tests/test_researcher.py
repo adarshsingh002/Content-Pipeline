@@ -92,8 +92,11 @@ def test_researcher_counts_from_profile(profile):
     assert 1 <= len(notes.sources) <= profile.research.max_sources
     assert all(len(s.snippet) <= SNIPPET_MAX and len(s.content) <= CONTENT_MAX for s in notes.sources)
     assert 6 <= len(notes.key_points) <= 15
-    assert sink.names() == ["node_started", "call", "call", "research", "node_finished"]
-    research_ev = sink.events[3].data
+    assert [n for n in sink.names() if n != "research_activity"] == [
+        "node_started", "call", "call", "research", "node_finished"
+    ]
+    assert "research_activity" in sink.names()
+    research_ev = next(e.data for e in sink.events if e.event == "research")
     assert all("content" not in s for s in research_ev["sources"])
     apply(state, upd)                                           # updates are valid state
 

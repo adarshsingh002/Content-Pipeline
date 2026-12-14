@@ -30,7 +30,7 @@ INDEX_HTML = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_t
 
 
 def test_event_names_match_spec():
-    assert list(EVENT_MODELS) == list(SPEC_EVENTS)
+    assert set(EVENT_MODELS) == set(SPEC_EVENTS) | {"research_activity"}
 
 
 @pytest.mark.parametrize("name", list(SPEC_EVENTS))

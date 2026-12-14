@@ -68,16 +68,40 @@ def normalise_url(url: str | None) -> str | None:
     return f"{host}{p.path.rstrip('/')}".lower() + (f"?{p.query}" if p.query else "")
 
 
-def pick_results(queries: list[str], max_sources: int, backend: SearchBackend) -> list[RawResult]:
+def _domain(url: str | None) -> str | None:
+    if not url:
+        return None
+    try:
+        from urllib.parse import urlparse
+        return urlparse(url).netloc.removeprefix("www.") or None
+    except Exception:
+        return None
+
+
+def pick_results(
+    queries: list[str],
+    max_sources: int,
+    backend: SearchBackend,
+    on_event: Any = None,
+) -> list[RawResult]:
     """Search every query, de-duplicate, and pick round-robin across queries up to `max_sources`."""
     per_query = max(2, -(-max_sources // max(1, len(queries))) + 1)
     buckets: list[list[RawResult]] = []
     for q in queries:
+        if on_event:
+            on_event({"kind": "query_started", "query": q, "provider": backend.name, "status": "running"})
         try:
-            buckets.append(backend.search(q, per_query))
+            res = backend.search(q, per_query)
+            buckets.append(res)
+            if on_event:
+                on_event({"kind": "query_completed", "query": q, "provider": backend.name,
+                          "status": "completed", "count": len(res)})
         except Exception as e:  # one failing query must not sink the run
             log.warning("search failed for %r via %s: %s", q, backend.name, e)
             buckets.append([])
+            if on_event:
+                on_event({"kind": "query_failed", "query": q, "provider": backend.name,
+                          "status": "failed", "detail": str(e)[:200]})
 
     seen_urls: set[str] = set()
     seen_titles: set[str] = set()
@@ -99,18 +123,37 @@ def pick_results(queries: list[str], max_sources: int, backend: SearchBackend) -
     return picked
 
 
-def search_sources(queries: list[str], max_sources: int, backend: SearchBackend) -> list[Source]:
-    picked = pick_results(queries, max_sources, backend)
+def search_sources(
+    queries: list[str],
+    max_sources: int,
+    backend: SearchBackend,
+    on_event: Any = None,
+) -> list[Source]:
+    picked = pick_results(queries, max_sources, backend, on_event=on_event)
     sources = []
     for i, r in enumerate(picked, start=1):
-        snippet = _truncate(_clean(r.snippet) or _clean(r.title), SNIPPET_MAX)
+        title = _clean(r.title)
+        dom = _domain(r.url)
+        if on_event:
+            on_event({"kind": "source_found", "url": r.url, "domain": dom, "title": title, "status": "discovered"})
+        snippet = _truncate(_clean(r.snippet) or title, SNIPPET_MAX)
         content = _clean(r.content)
         if not content and r.url:
+            if on_event:
+                on_event({"kind": "source_fetching", "url": r.url, "domain": dom, "title": title, "status": "fetching"})
             try:
                 content = _clean(backend.fetch(r.url))
+                if on_event:
+                    on_event({"kind": "source_completed", "url": r.url, "domain": dom, "title": title,
+                              "status": "retrieved" if content else "empty"})
             except Exception as e:
                 log.info("fetch failed for %s: %s", r.url, e)
-        sources.append(Source(id=f"S{i}", title=_clean(r.title), url=r.url, snippet=snippet,
+                if on_event:
+                    on_event({"kind": "source_failed", "url": r.url, "domain": dom, "title": title,
+                              "status": "failed", "detail": str(e)[:200]})
+        elif on_event:
+            on_event({"kind": "source_completed", "url": r.url, "domain": dom, "title": title, "status": "retrieved"})
+        sources.append(Source(id=f"S{i}", title=title, url=r.url, snippet=snippet,
                               content=_truncate(content or snippet, CONTENT_MAX)))
     return sources
 

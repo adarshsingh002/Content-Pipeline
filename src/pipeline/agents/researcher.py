@@ -46,7 +46,8 @@ class Researcher(BaseAgent):
         max_sources = profile.research.max_sources
         rag = self.config.rag
         if not rag.enabled:
-            return search_sources(queries, max_sources, self.backend())
+            return search_sources(queries, max_sources, self.backend(),
+                                  on_event=lambda ev: self.emit("research_activity", ev))
         from pipeline.rag import RAGResearch, make_embedder
 
         backend = self.backend()
@@ -76,9 +77,11 @@ class Researcher(BaseAgent):
         q = self.ask(tel, self.prompt("queries", n_queries=n_queries, **common), QueriesOut, step="queries")
         queries = list(dict.fromkeys(s.strip() for s in q.queries if s.strip()))[:n_queries]
         angles = list(dict.fromkeys(a.strip() for a in q.angles if a.strip()))[:8]
+        self.emit("research_activity", {"kind": "queries_generated", "queries": queries})
 
         # 2. search (plain, or retrieval-augmented)
         sources = self.find_sources(queries, angles, profile, state)
+        self.emit("research_activity", {"kind": "notes_extracting", "count": len(sources)})
 
         # 3. notes (snippets only; Source.content is for the Fact-Checker)
         req = profile.research_requires

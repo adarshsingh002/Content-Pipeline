@@ -703,7 +703,7 @@ let showDiff = false;
 function newRun(meta){
   return { meta, status:"running", stop_reason:null, step:0, maxSteps: 2*meta.max_revisions+6,
     revisions:0, activeNode:null, visited:new Set(), hotEdges:new Set(), research:null,
-    drafts:[], reviews:[], factChecks:[], calls:[], log:[], article:null, best_version:null, t0:performance.now() };
+    drafts:[], reviews:[], factChecks:[], calls:[], log:[], researchLog:[], researchQueries:{}, researchSources:{}, researchStage:"", article:null, best_version:null, t0:performance.now() };
 }
 
 /* ============================ compose form ============================ */
@@ -811,7 +811,20 @@ function handle(type, d){
       R.log.push({node:d.node, msg: d.node==="writer" ? `start (${d.mode||"initial"})` : "start"});
       break;
     case "node_finished": R.lastNode=d.node; R.activeNode=null; R.log.push({node:d.node,msg:d.summary||"done"}); break;
-    case "research": R.research=d; break;
+    case "research": R.research=d; R.researchStage="Research completed"; break;
+    case "research_activity": {
+      const k=d.kind;
+      if(k==="queries_generated"){ R.researchStage="Searching providers"; (d.queries||[]).forEach(q=>{ if(!R.researchQueries[q]) R.researchQueries[q]={status:"pending",provider:null,count:null}; }); R.researchLog.push(`Generated ${(d.queries||[]).length} search queries`); }
+      else if(k==="query_started"){ R.researchStage="Searching providers"; R.researchQueries[d.query]={status:"running",provider:d.provider,count:null}; R.researchLog.push(`Searching "${d.query}" via ${d.provider||"search"}`); }
+      else if(k==="query_completed"){ R.researchQueries[d.query]={status:"completed",provider:d.provider,count:d.count}; R.researchLog.push(`${d.provider||"Search"} returned ${d.count} results for "${d.query}"`); }
+      else if(k==="query_failed"){ R.researchQueries[d.query]={status:"failed",provider:d.provider,count:0}; R.researchLog.push(`${d.provider||"Search"} failed for "${d.query}": ${d.detail||"error"}`); }
+      else if(k==="source_found"){ R.researchStage="Collecting sources"; if(d.url) R.researchSources[d.url]={url:d.url,domain:d.domain,title:d.title,status:d.status||"discovered"}; R.researchLog.push(`Discovered ${d.domain||d.url||d.title}`); }
+      else if(k==="source_fetching"){ R.researchStage="Fetching websites"; if(d.url&&R.researchSources[d.url]) R.researchSources[d.url].status="fetching"; R.researchLog.push(`Fetching ${d.domain||d.url}`); }
+      else if(k==="source_completed"){ if(d.url&&R.researchSources[d.url]) R.researchSources[d.url].status=d.status||"retrieved"; R.researchLog.push(`Retrieved ${d.domain||d.url}`); }
+      else if(k==="source_failed"){ if(d.url&&R.researchSources[d.url]) R.researchSources[d.url].status="failed"; R.researchLog.push(`Failed ${d.domain||d.url}: ${d.detail||"error"}`); }
+      else if(k==="notes_extracting"){ R.researchStage="Extracting research notes"; R.researchLog.push(`Extracting notes from ${d.count||0} sources`); }
+      break;
+    }
     case "draft": R.drafts.push(d); if(d.mode==="revision") R.revisions=d.revision_round ?? R.revisions+1; selectedDraft=d.version; break;
     case "review": R.reviews.push(d); if(d.llm_verdict && d.llm_verdict!==d.verdict) R.log.push({node:"editor",msg:`rule override: LLM said "${d.llm_verdict}", rule says "${d.verdict}"`}); break;
     case "fact_check": R.factChecks.push(d); break;
@@ -961,7 +974,16 @@ function renderPanel(){
     return;
   }
   if(tab==="research"){
-    const r=R.research; if(!r){ P.innerHTML=`<p class="muted">Research in progress…</p>`; return; }
+    const r=R.research;
+    const rq=Object.entries(R.researchQueries), rs=Object.values(R.researchSources);
+    let liveHtml="";
+    if(R.researchStage||rq.length||rs.length||R.researchLog.length){
+      const qChips=rq.length?`<div class="chips" style="margin:6px 0">${rq.map(([q,info])=>`<span class="chip">${esc(q)} <span class="muted">(${esc(info.status)}${info.count!=null?` · ${info.count}`:""})</span></span>`).join("")}</div>`:"";
+      const sList=rs.length?`<ul class="issues" style="margin:6px 0">${rs.map(s=>`<li><span class="pill ${s.status==="retrieved"?"ok":s.status==="failed"?"bad":"warn"}" style="margin-right:6px">${esc(s.status)}</span>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.domain||s.url)}</a>`:esc(s.domain||"")}${s.title?` — <span class="muted">${esc(s.title)}</span>`:""}</li>`).join("")}</ul>`:"";
+      const feed=R.researchLog.length?`<pre class="raw" style="max-height:110px;margin:6px 0 0;font-size:11px">${esc(R.researchLog.slice(-15).join("\n"))}</pre>`:"";
+      liveHtml=`<div class="review" style="margin-bottom:14px"><header><b>Live Research</b>${R.researchStage?`<span class="pill ${R.research?"ok":"warn"}">${esc(R.researchStage)}</span>`:""}</header>${qChips}${sList}${feed}</div>`;
+    }
+    if(!r){ P.innerHTML=liveHtml||`<p class="muted">Research in progress…</p>`; return; }
     const qLen=(r.queries||[]).length, sLen=(r.sources||[]).length, kLen=(r.key_points||[]).length, stLen=(r.subtopics||[]).length;
     const sumHtml=`<div class="review" style="padding:10px 16px;margin-bottom:14px"><span class="lbl" style="margin-right:8px">Research Summary</span><span class="pill">${qLen} queries</span><span class="pill">${sLen} sources</span><span class="pill">${kLen} key points</span><span class="pill">${stLen} subtopics</span></div>`;
     const listSec=(title,arr)=>arr&&arr.length?`<h3>${title}</h3><ul>${arr.map(x=>`<li>${inlineMd(x)}</li>`).join("")}</ul>`:"";
@@ -970,7 +992,7 @@ function renderPanel(){
       const link=s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener" class="muted">${esc(dom||s.url)}</a>`:"";
       return `<li><code>${esc(s.id)}</code><b>${esc(s.title)}</b>${link?` · ${link}`:""}<div class="muted">${esc(s.snippet||"")}</div></li>`;
     }).join("");
-    P.innerHTML=sumHtml+`<h3 style="margin-top:0">Queries</h3><div class="chips">${(r.queries||[]).map(q=>`<span class="chip">${esc(q)}</span>`).join("")}</div>`
+    P.innerHTML=liveHtml+sumHtml+`<h3 style="margin-top:0">Queries</h3><div class="chips">${(r.queries||[]).map(q=>`<span class="chip">${esc(q)}</span>`).join("")}</div>`
       +listSec("Subtopics",r.subtopics)
       +`<h3>Key points</h3><ul>${(r.key_points||[]).map(x=>`<li>${inlineMd(x)}</li>`).join("")}</ul>`
       +listSec("Examples",r.examples)
