@@ -56,10 +56,20 @@ class Researcher(BaseAgent):
             rag.embedder, preferred=self.config.provider, mock=mock)
         fetch = backend.fetch if mock or getattr(backend, "name", "") == "mock" else None
         if fetch is None:
-            from pipeline.tools.search import fetch_page_text
+            from pipeline.tools.search import _domain, fetch_page_text
 
             def fetch(url: str) -> str | None:
-                return fetch_page_text(url, timeout=rag.timeout_s)
+                dom = _domain(url)
+                self.emit("research_activity", {"kind": "source_fetching", "url": url, "domain": dom, "status": "fetching"})
+                try:
+                    txt = fetch_page_text(url, timeout=rag.timeout_s)
+                    self.emit("research_activity", {"kind": "source_completed", "url": url, "domain": dom,
+                                                    "status": "retrieved" if txt else "empty"})
+                    return txt
+                except Exception as e:
+                    self.emit("research_activity", {"kind": "source_failed", "url": url, "domain": dom,
+                                                    "status": "failed", "detail": str(e)[:200]})
+                    raise
 
         sections = [*profile.sections, *angles]
         found = RAGResearch(backend, rag, embedder=embedder, fetch=fetch, extra=self.deps.retriever).sources(

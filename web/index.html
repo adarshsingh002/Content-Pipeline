@@ -813,6 +813,7 @@ function handle(type, d){
     case "node_finished": R.lastNode=d.node; R.activeNode=null; R.log.push({node:d.node,msg:d.summary||"done"}); break;
     case "research": R.research=d; R.researchStage="Research completed"; break;
     case "research_activity": {
+      if(tab==="drafts" && !R.drafts.length){ tab="research"; renderTabs(); }
       const k=d.kind;
       if(k==="queries_generated"){ R.researchStage="Searching providers"; (d.queries||[]).forEach(q=>{ if(!R.researchQueries[q]) R.researchQueries[q]={status:"pending",provider:null,count:null}; }); R.researchLog.push(`Generated ${(d.queries||[]).length} search queries`); }
       else if(k==="query_started"){ R.researchStage="Searching providers"; R.researchQueries[d.query]={status:"running",provider:d.provider,count:null}; R.researchLog.push(`Searching "${d.query}" via ${d.provider||"search"}`); }
@@ -1043,7 +1044,7 @@ async function runLive(payload, emit){
   const {run_id}=await r.json();
   emit("run_started",{run_id});
   const es=new EventSource(`${apiBase()}/api/runs/${run_id}/events`);
-  const types=["node_started","node_finished","research","draft","review","fact_check","call","guard","run_finished","error"];
+  const types=["node_started","node_finished","research","research_activity","draft","review","fact_check","call","guard","run_finished","error"];
   let done=false;
   types.forEach(t=>es.addEventListener(t,ev=>{ let d; try{ d=JSON.parse(ev.data);}catch(_){return;} emit(t,d); if(t==="run_finished"||t==="error"){ done=true; es.close(); } }));
   es.onerror=()=>{ if(!done && RUN) { RUN.log.push({node:"publish",msg:"stream interrupted, reconnecting…",t:""}); renderRun(); } };
